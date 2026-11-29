@@ -7,6 +7,13 @@
 @font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;src:url("../fonts/BarlowCondensed-600-latin.woff2") format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:700;font-display:swap;src:url("../fonts/BarlowCondensed-700-latin.woff2") format("woff2")}
 
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #C5CDD8; }
+@property --accent-2 { syntax: "<color>"; inherits: true; initial-value: #F4F7FC; }
+@property --on-accent { syntax: "<color>"; inherits: true; initial-value: #10151c; }
+@property --on-accent-2 { syntax: "<color>"; inherits: true; initial-value: #10151c; }
+@property --accent-text { syntax: "<color>"; inherits: true; initial-value: #E8EDF4; }
+@property --link { syntax: "<color>"; inherits: true; initial-value: #E8EDF4; }
+
 :root{
   --font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --font-head:"Barlow Condensed","Arial Narrow","Roboto Condensed",system-ui,sans-serif;
@@ -19,6 +26,8 @@
   /* injected by JS from the selected school + theme */
   --accent:#BB0000; --accent-2:#A7B1B7; --on-accent:#fff; --on-accent-2:#111;
 }
+/* School switches re-tint the accent across anything that stays on the page (header rule, links, buttons). */
+html{transition:--accent .36s var(--ease),--accent-2 .36s var(--ease),--on-accent .36s var(--ease),--on-accent-2 .36s var(--ease),--accent-text .36s var(--ease),--link .36s var(--ease)}
 
 /* ---------- Theme A: School colors (light, re-skins to the selected school) ---------- */
 [data-theme="school"]{
@@ -145,10 +154,11 @@ main{max-width:1260px;margin:0 auto;padding:var(--s-5) var(--s-4) var(--s-6)}
 .logo-nfl{width:22px;height:22px}
 .tm{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .nfl-mono{display:inline-grid;place-items:center;min-width:28px;height:20px;padding:0 4px;font-size:.625rem;font-weight:700;letter-spacing:.04em;background:var(--surface-2);border:1px solid var(--border);border-radius:4px;color:var(--text)}
-/* On dark surfaces, park logos on a small light disc so navy marks stay visible */
-[data-theme="dark"] .mark-hero,[data-theme="dark"] .mark-brand,[data-theme="dark"] .mark-lg,[data-theme="dark"] .mark-sm,[data-theme="dark"] .mark-nfl{background:rgba(255,255,255,.94);border-radius:10px;padding:3px}
-[data-theme="dark"] .mark-hero{border-radius:14px;padding:6px}
-[data-theme="dark"] .mark-nfl,[data-theme="dark"] .mark-sm{border-radius:6px;padding:2px}
+/* On dark surfaces, park official logos on a small light disc so navy marks stay visible.
+   Original SVG roundels, crests and helmets do not get that plate. */
+[data-theme="dark"] .mark-hero:has(img.logo),[data-theme="dark"] .mark-brand:has(img.logo),[data-theme="dark"] .mark-lg:has(img.logo),[data-theme="dark"] .mark-sm:has(img.logo),[data-theme="dark"] .mark-nfl:has(img.logo){background:rgba(255,255,255,.94);border-radius:10px;padding:3px}
+[data-theme="dark"] .mark-hero:has(img.logo){border-radius:14px;padding:6px}
+[data-theme="dark"] .mark-nfl:has(img.logo),[data-theme="dark"] .mark-sm:has(img.logo){border-radius:6px;padding:2px}
 .hero h1{font-family:var(--font-head);font-weight:700;text-transform:var(--head-case);letter-spacing:.02em;font-size:var(--t-2xl);line-height:1}
 .hero .sub{opacity:.88;margin-top:var(--s-2);font-size:var(--t-base)}
 .hero .meta{margin-left:auto;text-align:right;font-size:var(--t-sm);opacity:.9}
@@ -519,3 +529,45 @@ table.data td.num,table.data.lbt td.num{white-space:nowrap}
   .col-hide-sm,.col-hide-md{display:none !important}
 }
 .tape .lab{min-width:12em}
+
+/* ---------- Original marks + motion (Sunday Night stays the visual base) ---------- */
+.mark-svg{background:none;padding:0;line-height:0}
+.mark-svg svg{display:block;max-width:100%;height:auto}
+.mark-roundel svg,.mark-crest svg{width:100%}
+.hero .mark-helmet{flex:none}
+.hero .mark-helmet svg{width:156px;height:auto;filter:drop-shadow(0 12px 18px rgba(0,0,0,.38))}
+.helmet-stage{flex:none;display:grid;place-items:center;width:148px;height:120px;border-radius:12px;overflow:hidden;background:radial-gradient(80% 70% at 50% 88%,rgba(0,0,0,.28),transparent 70%),#0c121b;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.helmet-stage .mark-helmet svg{width:132px;height:auto}
+.aotw .mark-crest{flex:none}
+.aotw .mark-crest svg{width:68px;height:auto}
+.hd .mark-roundel svg,.sch .mark-roundel svg,.unit .mark-roundel svg{width:26px;height:26px}
+.brand .mark-roundel svg{width:32px;height:32px}
+@media(max-width:640px){
+  .hero .mark-helmet svg{width:104px}
+  .helmet-stage{width:112px;height:96px}
+  .helmet-stage .mark-helmet svg{width:100px}
+}
+
+@media(prefers-reduced-motion:no-preference){
+  .enter-hero svg{animation:heroIn .7s var(--ease) both}
+  @keyframes heroIn{from{opacity:0;transform:translateX(-28px) rotate(-6deg)}to{opacity:1;transform:none}}
+  #main.is-in .hero,#main.is-in .tile,#main.is-in .card,#main.is-in .duel,#main.is-in .scorebug,#main.is-in .page-title{
+    animation:softIn .36s var(--ease) both;
+  }
+  #main.is-in .tile:nth-child(2){animation-delay:.04s}
+  #main.is-in .tile:nth-child(3){animation-delay:.08s}
+  #main.is-in .tile:nth-child(4){animation-delay:.12s}
+  #main.is-in .tile:nth-child(5){animation-delay:.16s}
+  @keyframes softIn{from{opacity:.42}to{opacity:1}}
+  .card{transition:transform .32s var(--ease),box-shadow .32s var(--ease),border-color .32s var(--ease)}
+  .card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent) 48%,var(--border));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent),0 18px 36px -18px color-mix(in srgb,var(--accent) 55%,transparent)}
+  .tile{transition:background-color .32s var(--ease),box-shadow .32s var(--ease)}
+  .tile:hover{background:color-mix(in srgb,var(--accent) 9%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 42%,transparent)}
+}
+.aotw{position:relative;overflow:hidden}
+.aotw .shine{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:inherit}
+.aotw .shine::before{content:"";position:absolute;top:-20%;bottom:-20%;width:38%;left:-60%;background:linear-gradient(100deg,transparent 0%,rgba(255,255,255,0) 30%,rgba(255,255,255,.16) 50%,rgba(255,255,255,0) 70%,transparent 100%);transform:skewX(-18deg);opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  .aotw.is-shining .shine::before{animation:aotwShine 1.1s var(--ease) forwards}
+  @keyframes aotwShine{0%{left:-60%;opacity:1}100%{left:130%;opacity:1}}
+}

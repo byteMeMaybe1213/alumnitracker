@@ -54,13 +54,43 @@ function monoEl(sid, lg, hidden, deco) {
   var s = SCH[sid];
   return '<span class="mono' + (lg ? " lg" : "") + '"' + (hidden ? " hidden" : "") + ' style="background:' + s.primary + ';color:' + onColor(s.primary) + ';box-shadow:inset 0 0 0 3px ' + s.secondary + '"' + (deco ? ' aria-hidden="true"' : ' role="img" aria-label="' + esc(s.name) + '"') + ">" + s.mono + "</span>";
 }
+function hasMarks(sid) { return !!(window.Marks && Marks.schools && Marks.schools[sid]); }
+/* Decorative marks sit next to the school name, so they must not add a second accessible name. */
+function presentSvg(svg, deco) {
+  if (!svg) return "";
+  if (!deco) return svg;
+  return svg.replace(' role="img"', ' aria-hidden="true" focusable="false"').replace(/ aria-label="[^"]*"/, "");
+}
+var MARK_PX = { brand: 32, sm: 26, lg: 48, hero: 72 };
+function roundelSvg(sid, size, deco) {
+  var px = MARK_PX[size] || 26;
+  return presentSvg(Marks.monogram(sid, { size: px, label: deco ? "" : SCH[sid].name }), deco);
+}
+function svgHost(svg, size, kind) {
+  return '<span class="mark mark-svg mark-' + size + " mark-" + kind + '">' + svg + "</span>";
+}
 /* deco = the school name is printed right next to the mark, so the image is decorative (alt="") */
 function schoolMark(sid, size, deco) {
   size = size || "sm";
   var s = SCH[sid], lg = (size === "lg" || size === "hero");
-  if (!useOfficial() || !s.logo) return monoEl(sid, lg, false, deco);
+  if (!useOfficial() || !s.logo) {
+    if (hasMarks(sid)) return svgHost(roundelSvg(sid, size, deco), size, "roundel");
+    return monoEl(sid, lg, false, deco);
+  }
   var src = lg ? s.logo : (s.logoSm || s.logo);
-  return '<span class="mark mark-' + size + '"><img class="logo logo-' + size + '" src="' + esc(src) + '" alt="' + (deco ? "" : esc(s.name) + " logo") + '" loading="lazy" decoding="async" onerror="' + FALLBACK + '">' + monoEl(sid, lg, true, deco) + "</span>";
+  var fallback = hasMarks(sid) ? '<span hidden>' + roundelSvg(sid, size, deco) + "</span>" : monoEl(sid, lg, true, deco);
+  return '<span class="mark mark-' + size + '"><img class="logo logo-' + size + '" src="' + esc(src) + '" alt="' + (deco ? "" : esc(s.name) + " logo") + '" loading="lazy" decoding="async" onerror="' + FALLBACK + '">' + fallback + "</span>";
+}
+/* Larger original visuals. Official mode keeps the ESPN logo in these slots. */
+function schoolHelmet(sid, px, deco) {
+  var s = SCH[sid];
+  if (useOfficial() && s.logo) return schoolMark(sid, px >= 120 ? "hero" : "lg", deco);
+  if (!hasMarks(sid)) return schoolMark(sid, "hero", deco);
+  return '<span class="mark mark-svg mark-helmet enter-hero">' + presentSvg(Marks.helmet(sid, { size: px, label: deco ? "" : s.name + " helmet" }), deco) + "</span>";
+}
+function schoolCrest(sid, px, deco) {
+  if (!hasMarks(sid)) return schoolMark(sid, "lg", deco);
+  return svgHost(presentSvg(Marks.monogram(sid, { size: px, shape: "crest", label: deco ? "" : SCH[sid].name }), deco), "crest", "crest");
 }
 function mono(sid, lg) { return schoolMark(sid, lg ? "lg" : "sm", true); }
 function nflMark(abbr) {
@@ -81,6 +111,11 @@ function face(p, sid, size) {
   return '<span class="face face-' + size + '"><img class="face-img" src="' + esc(p.hs) + '" alt="" loading="lazy" decoding="async" onerror="' + FALLBACK + '">' + faceIni(p, sid, size, true) + "</span>";
 }
 function chartColor(sid) { return S.theme === "dark" ? SCH[sid].chartDark : SCH[sid].chart; }
+/* Destination accent, not the in-flight CSS transition (charts snapshot a color). */
+function accentColor() {
+  var s = accentSchool() || NEUTRAL;
+  return THEMES[S.theme].vars(s)["--accent"];
+}
 
 /* ---------- data prep ---------- */
 var P = D.players, ST = {}, PL = {};
@@ -330,7 +365,7 @@ function buildDialog() {
     '<div class="dlg-sec" id="secRule"><h3>How we count alumni</h3><div class="seg seg-wide" role="group" aria-label="Counting rule">' + segBtns("data-rule", Object.keys(RULES).map(function (k) { return [k, RULES[k].label]; }), S.rule) + '</div><p class="hint" id="ruleDesc"></p></div>' +
     '<div class="dlg-sec" id="secWeeks"><h3>Season weeks</h3><div class="seg seg-wide" role="group" aria-label="Season weeks">' + segBtns("data-inc", [["0", "Complete weeks only"], ["1", "Include Week " + PARTIAL.join(", ") + " so far"]], S.inc ? "1" : "0") + '</div><p class="hint">' + (PARTIAL.length ? "Week " + PARTIAL.join(", ") + " has only " + D.meta.gamesByWeek[PARTIAL[0]] + " games so far, so including it favors schools whose alumni already played." : "All weeks are complete.") + "</p></div>" +
     '<div class="dlg-sec"><h3>Theme</h3><div class="seg seg-wide" role="group" aria-label="Theme">' + segBtns("data-theme-btn", Object.keys(THEMES).map(function (k) { return [k, THEMES[k].label, THEMES[k].icon]; }), S.theme) + "</div></div>" +
-    '<div class="dlg-sec"><h3>Logos and photos</h3><div class="seg seg-wide" role="group" aria-label="Imagery">' + segBtns("data-logos", [["mono", "Monogram"], ["official", "Official"]], S.logos) + '</div><p class="hint">Monogram is the public default: school letters in school colors, and player initials. Official is an optional preview of ESPN logos and NFL headshots (<code>?logos=official</code>).</p></div>' +
+    '<div class="dlg-sec"><h3>Logos and photos</h3><div class="seg seg-wide" role="group" aria-label="Imagery">' + segBtns("data-logos", [["mono", "Monogram"], ["official", "Official"]], S.logos) + '</div><p class="hint">Monogram is the public default: original roundels, crests and logo-free helmets in school colors, plus player initials. Official is an optional preview of ESPN logos and NFL headshots (<code>?logos=official</code>).</p></div>' +
     '<div class="dlg-ft"><a href="#/methodology" id="dlgM">Full methodology</a><button type="button" class="btn" id="dlgOk">Done</button></div></div>';
   var close = function () { dl.close(); };
   $("#dlgX").onclick = close; $("#dlgOk").onclick = close;
@@ -440,19 +475,90 @@ function attachChartAlt(el, alt) {
     alt.rows.map(function (r) { return "<tr>" + r.map(function (v, i) { return i ? "<td>" + esc(v) + "</td>" : '<th scope="row">' + esc(v) + "</th>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>";
   el.parentNode.insertBefore(t, el.nextSibling);
 }
+var chartMemory = {};
+function seedOption(prev, next) {
+  if (!prev || !prev.series || !next.series || prev.series.length !== next.series.length) return null;
+  var i, a, b;
+  for (i = 0; i < next.series.length; i++) {
+    a = prev.series[i]; b = next.series[i];
+    if (!a || !b || a.type !== b.type || !a.data || !b.data || a.data.length !== b.data.length) return null;
+  }
+  var seed = {};
+  Object.keys(next).forEach(function (k) { seed[k] = next[k]; });
+  seed.animation = false;
+  seed.series = next.series.map(function (s, n) {
+    var p = prev.series[n], copy = {};
+    Object.keys(s).forEach(function (k) { copy[k] = s[k]; });
+    copy.data = p.data;
+    if (p.lineStyle) copy.lineStyle = p.lineStyle;
+    if (p.itemStyle) copy.itemStyle = p.itemStyle;
+    if (p.areaStyle) copy.areaStyle = p.areaStyle;
+    return copy;
+  });
+  return seed;
+}
 function mkChart(el, opt, alt) {
   attachChartAlt(el, alt);
+  var id = el.id || "";
+  opt.textStyle = Object.assign({ color: css("--muted"), fontFamily: getComputedStyle(document.body).fontFamily }, opt.textStyle || {});
+  var dur = REDUCED ? 0 : 680;
+  opt.animation = !REDUCED;
+  opt.animationDuration = dur;
+  opt.animationDurationUpdate = dur;
+  opt.animationEasing = "cubicOut";
+  opt.animationEasingUpdate = "cubicOut";
+  if (opt.series) opt.series.forEach(function (s, i) { if (!s.id) s.id = (s.type || "s") + i; });
+  var prev = chartMemory[id];
+  chartMemory[id] = opt;
   withEcharts(function () {
     if (!el.isConnected || !window.echarts) return;
     el.classList.remove("chart-pending");
-    if (REDUCED) opt.animation = false;
-    var c = echarts.init(el, null, { renderer: "svg" });
-    opt.textStyle = Object.assign({ color: css("--muted"), fontFamily: getComputedStyle(document.body).fontFamily }, opt.textStyle || {});
-    c.setOption(opt); charts.push(c);
+    var c = echarts.getInstanceByDom(el);
+    if (!c) {
+      c = echarts.init(el, null, { renderer: "svg" });
+      var seed = !REDUCED && seedOption(prev, opt);
+      if (seed) {
+        c.setOption(seed);
+        requestAnimationFrame(function () { if (el.isConnected) c.setOption(opt); });
+      } else c.setOption(opt);
+    } else c.setOption(opt);
+    if (charts.indexOf(c) < 0) charts.push(c);
   });
 }
 function axisCommon() { return { axisLine: { lineStyle: { color: css("--chart-grid") } }, axisTick: { show: false }, axisLabel: { color: css("--muted") }, splitLine: { lineStyle: { color: css("--chart-grid") } } }; }
 function disposeCharts() { charts.forEach(function (c) { try { c.dispose(); } catch (e) {} }); charts = []; }
+var tickFrom = {};
+function markSoftIn() {
+  var main = $("#main");
+  if (!main || REDUCED) return;
+  main.classList.remove("is-in");
+  void main.offsetWidth;
+  main.classList.add("is-in");
+}
+function runMotion(root) {
+  if (!root) return;
+  $$(".num-tick", root).forEach(function (el) {
+    var to = parseFloat(el.getAttribute("data-to"));
+    if (!isFinite(to)) return;
+    var key = el.getAttribute("data-k") || "", dec = +el.getAttribute("data-dec") || 0;
+    var from = Object.prototype.hasOwnProperty.call(tickFrom, key) ? tickFrom[key] : 0;
+    tickFrom[key] = to;
+    if (REDUCED || from === to) { el.textContent = fmt(to, dec); return; }
+    var t0 = performance.now(), dur = 900;
+    (function step(now) {
+      var p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = fmt(from + (to - from) * e, dec);
+      if (p < 1) requestAnimationFrame(step);
+      else el.textContent = fmt(to, dec);
+    })(t0);
+  });
+  var aotw = $(".aotw", root);
+  if (aotw && !REDUCED) {
+    aotw.classList.remove("is-shining");
+    void aotw.offsetWidth;
+    aotw.classList.add("is-shining");
+  }
+}
 window.addEventListener("resize", function () { charts.forEach(function (c) { c.resize(); }); });
 
 /* ---------- School dashboard ---------- */
@@ -462,14 +568,14 @@ function viewSchool() {
   var sid = S.school, s = SCH[sid], o = school(sid), el = $("#main");
   var rTot = rankOf(sid, function (x) { return x.tot.ppr; }), rPer = rankOf(sid, function (x) { return x.rate.pprPer; });
   var takeaway = "<b>" + o.n + "</b> " + esc(s.name) + " alumni are on NFL rosters this season. " + thruLabel(true) + ", they rank <b>#" + rTot + " of the six schools</b> in total fantasy points and <b>#" + rPer + " per player</b>, with " + o.tot.td + " touchdowns. " + o.r1 + " of them were first-round picks.";
-  var h = '<section class="hero" aria-labelledby="pgT">' + schoolMark(sid, "hero", true) + '<div class="hero-txt"><h1 id="pgT">' + esc(s.name) + '</h1><p class="takeaway">' + takeaway + "</p></div>" +
+  var h = '<section class="hero" aria-labelledby="pgT">' + schoolHelmet(sid, 168, true) + '<div class="hero-txt"><h1 id="pgT">' + esc(s.name) + '</h1><p class="takeaway">' + takeaway + "</p></div>" +
     '<div class="meta"><span class="wk-pill">' + ic("calendar-days") + esc(thruLabel()) + '</span><span class="upd">Updated ' + esc(D.meta.built) + "</span></div></section>";
   h += '<div class="tiles" role="list">' +
-    tile("users", "In the league now", o.n, statusLine(o)) +
-    tile("zap", "Fantasy points (PPR)", fmt(o.tot.ppr, 0), "#" + rTot + " of 6 schools &middot; " + fmt(o.rate.pprPer, 1) + " per player (#" + rPer + ")") +
-    tile("target", "Touchdowns", o.tot.td, o.tot.ptd + " passing &middot; " + o.tot.rtd + " rushing &middot; " + o.tot.rectd + " receiving") +
-    tile("medal", "First-round picks", o.r1, o.top10 + " top-10 &middot; " + o.drafted + " drafted in all &middot; " + o.udfa + " undrafted") +
-    tile("star", "Pro Bowls / All-Pros", o.pb + ' <span class="slash">/</span> ' + o.ap, 'Career selections, drafted players only. <a href="' + hashFor("methodology", []) + '#honors">Why?</a>') +
+    tile("users", "In the league now", numTick("school:n", o.n, 0), statusLine(o)) +
+    tile("zap", "Fantasy points (PPR)", numTick("school:ppr", o.tot.ppr, 0), "#" + rTot + " of 6 schools &middot; " + fmt(o.rate.pprPer, 1) + " per player (#" + rPer + ")") +
+    tile("target", "Touchdowns", numTick("school:td", o.tot.td, 0), o.tot.ptd + " passing &middot; " + o.tot.rtd + " rushing &middot; " + o.tot.rectd + " receiving") +
+    tile("medal", "First-round picks", numTick("school:r1", o.r1, 0), o.top10 + " top-10 &middot; " + o.drafted + " drafted in all &middot; " + o.udfa + " undrafted") +
+    tile("star", "Pro Bowls / All-Pros", numTick("school:pb", o.pb, 0) + ' <span class="slash">/</span> ' + numTick("school:ap", o.ap, 0), 'Career selections, drafted players only. <a href="' + hashFor("methodology", []) + '#honors">Why?</a>') +
     "</div>";
   h += '<div class="sec sec-lead grid g-main"><div class="card" id="aotwCard"></div><div class="card"><div class="hd"><h2>' + ic("layers") + ' Alumni by position</h2></div><div id="chPos" class="chart"></div><div class="hint">Players in the league now, by nflverse position group. K/P/LS = kickers, punters and long snappers.</div></div></div>';
   h += '<section class="sec" aria-labelledby="hTbl"><h2 class="title" id="hTbl">' + ic("filter") + ' Weekly stats</h2><div class="card"><div class="filters" id="filters"></div><div id="tbl"></div></div></section>';
@@ -480,7 +586,7 @@ function viewSchool() {
   el.innerHTML = h;
   renderAotw(); renderFilters(); renderTable(); renderLeaders();
   /* charts */
-  var accent = css("--accent"), ctx = css("--chart-ctx"), txt = css("--text");
+  var accent = accentColor(), ctx = css("--chart-ctx"), txt = css("--text");
   var posRev = POS.slice().reverse();
   mkChart($("#chPos"), { grid: { left: 52, right: 30, top: 8, bottom: 22 }, xAxis: Object.assign({ type: "value", minInterval: 1 }, axisCommon()), yAxis: { type: "category", data: posRev.map(posLabel), axisLabel: { color: txt, fontWeight: 600 }, axisLine: { show: false }, axisTick: { show: false } },
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
@@ -507,9 +613,13 @@ function viewSchool() {
   var avg = CWEEKS.map(function (w) { return Math.round(others.reduce(function (a, id) { return a + ((school(id).wk[w] || { ppr: 0 }).ppr); }, 0) / others.length * 10) / 10; });
   mkChart($("#chFpWk"), { grid: { left: 40, right: 64, top: 34, bottom: 24 }, legend: { top: 0, textStyle: { color: css("--muted") }, itemWidth: 18 }, tooltip: { trigger: "axis" },
     xAxis: Object.assign({ type: "category", data: CWEEKS.map(function (w) { return "W" + w; }), boundaryGap: false }, axisCommon()), yAxis: Object.assign({ type: "value" }, axisCommon()),
-    series: [{ name: s.short, type: "line", smooth: false, symbol: "circle", symbolSize: 7, lineStyle: { width: 3, color: accent }, itemStyle: { color: accent }, z: 5, data: mine, endLabel: { show: true, formatter: s.short, color: txt, fontWeight: 600 } },
+    series: [{ name: s.short, type: "line", smooth: false, symbol: "circle", symbolSize: 7, lineStyle: { width: 3, color: accent }, itemStyle: { color: accent }, areaStyle: { color: accent, opacity: 0.14 }, z: 5, data: mine, endLabel: { show: true, formatter: s.short, color: txt, fontWeight: 600 } },
              { name: "Other five (avg)", type: "line", smooth: false, symbol: "rect", symbolSize: 5, lineStyle: { width: 2, type: "dashed", color: ctx }, itemStyle: { color: ctx }, data: avg }] },
     { label: "Line chart of weekly PPR points for " + s.name + " compared with the average of the other five schools, weeks " + CWEEKS[0] + " to " + LASTC + ".", head: ["Week", s.name, "Other five, average"], rows: CWEEKS.map(function (w, i) { return ["Week " + w, mine[i], avg[i]]; }) });
+}
+function numTick(key, value, dec) {
+  var d = dec == null ? 0 : dec, text = fmt(value, d);
+  return '<span class="num-tick" data-k="' + esc(key) + '" data-to="' + value + '" data-dec="' + d + '" aria-label="' + esc(text) + '">' + text + "</span>";
 }
 function tile(icon, label, num, sub) { return '<div class="tile" role="listitem"><div class="lab">' + ic(icon) + label + '</div><div class="num">' + num + '</div><div class="sub">' + sub + "</div></div>"; }
 
@@ -521,8 +631,8 @@ function renderAotw() {
   if (!arr.length) { el.innerHTML = hd + '<div class="empty">No alumni stats for this selection.</div>'; return; }
   var top = arr[0], p = top.p;
   el.innerHTML = hd +
-    '<div class="aotw">' + face(p, sid, "lg") + '<div class="aotw-who"><h3>' + esc(dispName(p)) + '</h3><div class="muted">' + esc(p.pos) + ' &middot; <span class="tm">' + nflMark(top.r.tm) + " " + esc(top.r.tm) + "</span>" + (isSeason ? " &middot; " + top.r.gp + " games" : " vs " + esc(top.r.opp)) + '</div><div class="aotw-line">' + esc(statLine(top.r)) + "</div></div>" +
-    '<div class="big">' + fmt(top.r.imp, 1) + "<small>Impact points</small></div></div>" +
+    '<div class="aotw">' + schoolCrest(sid, 76, true) + face(p, sid, "lg") + '<div class="aotw-who"><h3>' + esc(dispName(p)) + '</h3><div class="muted">' + esc(p.pos) + ' &middot; <span class="tm">' + nflMark(top.r.tm) + " " + esc(top.r.tm) + "</span>" + (isSeason ? " &middot; " + top.r.gp + " games" : " vs " + esc(top.r.opp)) + '</div><div class="aotw-line">' + esc(statLine(top.r)) + "</div></div>" +
+    '<div class="big">' + numTick("school:aotw", top.r.imp, 1) + '<small>Impact points</small></div><span class="shine" aria-hidden="true"></span></div>' +
     '<ol class="runners" start="2">' + arr.slice(1, 5).map(function (x, i) { return '<li class="runner"><span class="muted small rk">' + (i + 2) + "</span>" + face(x.p, sid, "sm") + '<div class="who"><b>' + esc(dispName(x.p)) + '</b> <span class="pill pos">' + esc(x.p.pos) + '</span> <span class="muted small tm">' + nflMark(x.r.tm) + " " + esc(x.r.tm) + '</span><div class="hint">' + esc(statLine(x.r)) + '</div></div><span class="v">' + fmt(x.r.imp, 1) + "</span></li>"; }).join("") + "</ol>" +
     '<p class="hint note">Impact points = fantasy points (PPR) + defense and kicking points, so defenders and kickers can compete. A fan-made scale, not an official stat. <a href="' + hashFor("methodology", []) + '#impact">Formula</a></p>';
 }
@@ -535,7 +645,7 @@ function renderFilters() {
     '<label class="f">Position<select id="fPos"><option value="ALL">All positions</option>' + POS.map(function (g) { return '<option value="' + g + '"' + (S.pos === g ? " selected" : "") + ">" + posLabel(g) + "</option>"; }).join("") + "</select></label>" +
     '<label class="f">NFL team<select id="fTeam"><option value="ALL">All teams</option>' + tl.map(function (t) { return '<option' + (S.team === t ? " selected" : "") + ">" + t + "</option>"; }).join("") + "</select></label>" +
     '<label class="f">Search player<input type="search" id="fQ" placeholder="e.g. Stroud or Mike Hall" value="' + esc(S.q) + '" autocomplete="off"></label>';
-  $("#fWeek").onchange = function (e) { var v = e.target.value; S.week = v === "latest" || v === "season" ? v : +v; renderAotw(); renderTable(); writeUrl(); };
+  $("#fWeek").onchange = function (e) { var v = e.target.value; S.week = v === "latest" || v === "season" ? v : +v; renderAotw(); renderTable(); writeUrl(); runMotion($("#aotwCard")); };
   $("#fPos").onchange = function (e) { S.pos = e.target.value; renderTable(); writeUrl(); };
   $("#fTeam").onchange = function (e) { S.team = e.target.value; renderTable(); writeUrl(); };
   $("#fQ").oninput = function (e) { S.q = e.target.value; renderTable(); writeUrl(); };
@@ -662,7 +772,7 @@ function renderLeaders() {
       var w = Math.max(3, x.r[k] / lead * 100);
       return '<li class="lb-row"><span class="lb-rank">' + (i + 2) + "</span>" + face(x.p, sid, "md") +
         '<div class="lb-who"><span class="lb-name">' + esc(dispName(x.p)) + '</span><span class="lb-sub"><span class="pill pos">' + esc(x.p.pos) + "</span>" + nflMark(x.r.tm) + " " + esc(x.r.tm) + "</span></div>" +
-        '<div class="lb-bar" role="img" aria-label="' + Math.round(w) + ' percent of the leader"><i style="--w:' + w.toFixed(1) + '%"></i></div>' +
+        '<div class="lb-bar" role="img" aria-label="' + Math.round(w) + ' percent of the leader"><i style="--w:' + w.toFixed(1) + "%;animation-delay:" + (i * 70) + 'ms"></i></div>' +
         '<span class="lb-val">' + fmt(x.r[k], dec) + "</span></li>";
     }).join("") + "</ol>" : "";
     var few = all.length < 5 ? '<p class="hint few">' + (all.length === 1 ? "Only one " + esc(SCH[sid].name) + " alumnus has" : "Only " + all.length + " " + esc(SCH[sid].name) + " alumni have") + " recorded " + esc(st[1].toLowerCase()) + " this season.</p>" : "";
@@ -710,7 +820,11 @@ function viewCompare() {
   ];
   var wa = 0, wb = 0, ties = 0;
   rates.forEach(function (c) { var x = Math.round(c[1] * 100), y = Math.round(c[2] * 100); if (x > y) wa++; else if (y > x) wb++; else ties++; });
-  var side = function (sid, cls, o) { var s = SCH[sid]; return '<div class="side ' + cls + '" style="background:' + s.primary + ";color:" + onColor(s.primary) + '">' + schoolMark(sid, "lg", true) + "<div><h2>" + esc(s.name) + '</h2><div class="side-sub">' + o.n + " alumni in the league</div></div></div>"; };
+  var side = function (sid, cls, o) {
+    var s = SCH[sid];
+    var visual = (useOfficial() && s.logo) ? schoolMark(sid, "lg", true) : '<span class="helmet-stage">' + schoolHelmet(sid, 140, true) + "</span>";
+    return '<div class="side ' + cls + '" style="background:' + s.primary + ";color:" + onColor(s.primary) + '">' + visual + "<div><h2>" + esc(s.name) + '</h2><div class="side-sub">' + o.n + " alumni in the league</div></div></div>";
+  };
   var tape = function (cats, scored) {
     return '<table class="tape"><caption class="sr-only">' + (scored ? "Per-player rates" : "Volume totals") + ", " + esc(sa.name) + " vs " + esc(sb.name) + '</caption><thead class="vh"><tr><th scope="col">' + esc(sa.name) + '</th><th scope="col">Category</th><th scope="col">' + esc(sb.name) + "</th></tr></thead><tbody>" + cats.map(function (c) {
       var mx = Math.max(c[1], c[2], 1e-9), x = Math.round(c[1] * 100), y = Math.round(c[2] * 100), winA = scored && x > y, winB = scored && y > x, d = c[3], u = c[5] || "";
@@ -736,7 +850,7 @@ function viewCompare() {
   mkChart($("#chCmpPos"), { grid: { left: 30, right: 10, top: 34, bottom: 24 }, legend: { top: 0, textStyle: { color: css("--muted") } }, tooltip: { trigger: "axis", axisPointer: { type: "shadow" } }, xAxis: Object.assign({ type: "category", data: g.map(posLabel) }, axisCommon(), { axisLabel: { color: css("--muted"), interval: 0, fontSize: 11 } }), yAxis: Object.assign({ type: "value", minInterval: 1 }, axisCommon()),
     series: [{ name: sa.short, type: "bar", data: g.map(function (x) { return a.pos[x] || 0; }), itemStyle: { color: cA, borderRadius: [4, 4, 0, 0] } }, { name: sb.short, type: "bar", data: g.map(function (x) { return b.pos[x] || 0; }), itemStyle: { color: cB, borderRadius: [4, 4, 0, 0], decal: { symbol: "rect", dashArrayX: [1, 0], dashArrayY: [3, 3], rotation: -0.8, color: "rgba(0,0,0,.28)" } } }], aria: { enabled: false } },
     { label: "Grouped bars of alumni by position, " + sa.name + " vs " + sb.name + ".", head: ["Position", sa.name, sb.name], rows: g.map(function (x) { return [posLabel(x), a.pos[x] || 0, b.pos[x] || 0]; }) });
-  var serie = function (t, dashed) { return { name: t[0].short, type: "line", smooth: false, symbol: dashed ? "rect" : "circle", symbolSize: 6, lineStyle: { width: 3, type: dashed ? "dashed" : "solid", color: t[2] }, itemStyle: { color: t[2] }, endLabel: dashed ? { show: false } : { show: true, formatter: t[0].short, color: css("--text"), fontWeight: 600 }, data: CWEEKS.map(function (w) { return Math.round(div0((t[1].wk[w] || { ppr: 0 }).ppr, t[1].n) * 100) / 100; }) }; };
+  var serie = function (t, dashed) { return { name: t[0].short, type: "line", smooth: false, symbol: dashed ? "rect" : "circle", symbolSize: 6, lineStyle: { width: 3, type: dashed ? "dashed" : "solid", color: t[2] }, itemStyle: { color: t[2] }, areaStyle: dashed ? null : { color: t[2], opacity: 0.14 }, endLabel: dashed ? { show: false } : { show: true, formatter: t[0].short, color: css("--text"), fontWeight: 600 }, data: CWEEKS.map(function (w) { return Math.round(div0((t[1].wk[w] || { ppr: 0 }).ppr, t[1].n) * 100) / 100; }) }; };
   var sA = serie([sa, a, cA], false), sB = serie([sb, b, cB], true);
   mkChart($("#chCmpWk"), { grid: { left: 40, right: 56, top: 34, bottom: 24 }, legend: { top: 0, textStyle: { color: css("--muted") }, itemWidth: 18 }, tooltip: { trigger: "axis" }, xAxis: Object.assign({ type: "category", data: CWEEKS.map(function (w) { return "W" + w; }), boundaryGap: false }, axisCommon()), yAxis: Object.assign({ type: "value" }, axisCommon()),
     series: [sA, sB] },
@@ -781,7 +895,7 @@ function renderLbTable() {
 function renderLbChart() {
   var rows = SIDS.map(function (id) { return [id, metric(school(id), S.lb)]; }).sort(function (a, b) { return a[1] - b[1]; }), d = LBM[S.lb][1];
   $("#lbTitle").textContent = LBM[S.lb][0].replace("*", "") + ", six schools";
-  var host = $("#chLb"); if (window.echarts) { var ex = echarts.getInstanceByDom(host); if (ex) { charts = charts.filter(function (c) { return c !== ex; }); ex.dispose(); } }
+  var host = $("#chLb");
   mkChart(host, { grid: { left: 92, right: 52, top: 8, bottom: 22 }, tooltip: { trigger: "axis", axisPointer: { type: "shadow" } }, xAxis: Object.assign({ type: "value" }, axisCommon()),
     yAxis: { type: "category", data: rows.map(function (r) { return SCH[r[0]].name; }), axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: css("--text"), fontWeight: 600 } },
     series: [{ type: "bar", data: rows.map(function (r) { return { value: Math.round(r[1] * 100) / 100, itemStyle: { color: chartColor(r[0]), borderRadius: [0, 4, 4, 0] } }; }), label: { show: true, position: "right", color: css("--text"), fontWeight: 600, formatter: function (p) { return fmt(p.value, d); } } }] },
@@ -815,7 +929,7 @@ function viewMethod() {
     '<h2 id="honors">Honors (Pro Bowl and All-Pro)</h2><p>Career Pro Bowl and All-Pro counts come from the nflverse draft file, joined by player ID. nflverse has no honors table for undrafted players, so <b>undrafted players show zero even when they have been honored</b> (for example, Notre Dame kicker Brandon Aubrey). That is why the honors tile says "drafted players only", and why honors are never scored in Compare. A full honors source is on the to-do list.</p>' +
     '<h2 id="draft">Draft capital</h2><p>Draft points: round 1 = 5, round 2 = 3, round 3 = 2, rounds 4 to 7 = 1, undrafted = 0. The "drafted by year" chart uses the draft file\'s school for every pick since 2010, whether or not the player is still in the league, so it does not change with the counting rule.</p>' +
     '<h2 id="units">Position-unit rankings (QBU, WRU, DBU, LBU)</h2><div class="formula">Unit Score = Depth &times; players + Pedigree &times; 2 &times; draft points per player + Honors &times; 3 &times; honor points per player + Production &times; Impact per player &divide; 10</div><p>Weights default to Depth 0.5 and 1 for the rest, and can be changed on the Scoreboard. Small units swing a lot, so close scores are effectively ties.</p>' +
-    '<h2 id="imagery">Logos and photos</h2><p>The public site uses <b>Monogram</b>: a school monogram in school colors, and player initials. No team logos or headshots are shown. <b>Official</b> is an optional preview (<code>?logos=official</code>, or the Imagery control in Display). It hotlinks school and NFL marks from ESPN at small sizes (about 1 to 8 KB each) and player photos from the NFL image CDN as a 96 px face crop. No image files are bundled. If an image fails, the monogram or initials show instead. Logos and likenesses belong to their owners.</p>' +
+    '<h2 id="imagery">Logos and photos</h2><p>The public site uses <b>Monogram</b>: an original roundel wherever a school mark is small, a crest on Alumni of the Week and the share card, and a logo-free helmet on the school header and the compare page. Player marks are initials. No team logos or headshots are shown. <b>Official</b> is an optional preview (<code>?logos=official</code>, or the Imagery control in Display). It hotlinks school and NFL marks from ESPN at small sizes (about 1 to 8 KB each) and player photos from the NFL image CDN as a 96 px face crop. No image files are bundled. If an image fails, the roundel or initials show instead. Logos and likenesses belong to their owners. The monograms, crests and helmets are drawn for this site and are not school, NCAA or NFL logos.</p>' +
     '<h2 id="share">Sharing</h2><p>Every setting (school, week, filters, sort, leaders tab, weights, theme and counting rule) is saved in the address, so <b>Copy link</b> shares the exact view.</p>' +
     '<h2>What is not here</h2><ul><li><b>No salary or contract data.</b> The free contract data comes from a source whose terms restrict commercial use.</li><li>Not affiliated with, or endorsed by, any school, conference, the NCAA, the NFL, ESPN or nflverse.</li></ul>' +
     '<h2>Known limits</h2><ul><li>Stats can be revised by the NFL after the fact; this is a snapshot.</li><li>The nflverse college field is the official college, which can lag transfers or list junior colleges.</li><li>Roster statuses reflect the nflverse snapshot, not live transactions.</li></ul></div>';
@@ -835,6 +949,7 @@ function refresh(opts) {
   opts = opts || {};
   var y = window.scrollY, ae = document.activeElement, fk = ae && ae.getAttribute ? ae.getAttribute("data-fk") : null, dlg = $("#dlg"), inDlg = dlg && ae && dlg.contains(ae);
   disposeCharts(); applyTheme(); renderHeader(); renderBar(); renderView(); renderFooter(); syncDialog();
+  markSoftIn(); runMotion($("#main"));
   if (!S.notFound) writeUrl(); else setMeta();
   if (opts.top) {
     if (S.anchor) { var t = document.getElementById(S.anchor); if (t) t.scrollIntoView(); else window.scrollTo(0, 0); } else window.scrollTo(0, 0);
@@ -881,28 +996,43 @@ function fillRound(ctx, x, y, w, h, r) {
   ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); ctx.fill();
 }
+var crestCache = {};
+function loadCrest(sid, cb) {
+  if (!hasMarks(sid)) { cb(null); return; }
+  if (crestCache[sid]) { cb(crestCache[sid]); return; }
+  var img = new Image();
+  img.onload = function () { crestCache[sid] = img; cb(img); };
+  img.onerror = function () { cb(null); };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(Marks.monogram(sid, { size: 180, shape: "crest", label: SCH[sid].name }));
+}
+function preloadCrests() { SIDS.forEach(function (id) { loadCrest(id, function () {}); }); }
 function drawShareCard(sid) {
   sid = sid || S.school;
   var s = SCH[sid], o = school(sid), c = document.createElement("canvas");
   c.width = 1200; c.height = 630;
-  var ctx = c.getContext("2d"), W = c.width, H = c.height;
+  var ctx = c.getContext("2d"), W = c.width, H = c.height, crest = crestCache[sid], titleX = 148;
   ctx.fillStyle = "#080b11"; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = s.primary; ctx.fillRect(0, 0, W, 8);
-  ctx.fillStyle = s.primary;
-  fillRound(ctx, 56, 40, 72, 80, 10);
-  ctx.strokeStyle = s.secondary; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.roundRect ? (ctx.roundRect(56, 40, 72, 80, 10), ctx.stroke()) : ctx.stroke();
-  ctx.fillStyle = onColor(s.primary);
-  ctx.font = '700 32px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillText(s.mono, 92, 80);
+  if (crest) {
+    ctx.drawImage(crest, 48, 28, 104, Math.round(104 * crest.height / crest.width));
+    titleX = 172;
+  } else {
+    ctx.fillStyle = s.primary;
+    fillRound(ctx, 56, 40, 72, 80, 10);
+    ctx.strokeStyle = s.secondary; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.roundRect ? (ctx.roundRect(56, 40, 72, 80, 10), ctx.stroke()) : ctx.stroke();
+    ctx.fillStyle = onColor(s.primary);
+    ctx.font = '700 32px "Barlow Condensed", "Arial Narrow", sans-serif';
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(s.mono, 92, 80);
+  }
   ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#93a1b8";
   ctx.font = '700 22px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText("ALUMNI GRIDIRON", 148, 62);
+  ctx.fillText("ALUMNI GRIDIRON", titleX, 62);
   ctx.fillStyle = "#eef2f9";
   ctx.font = '700 64px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText(s.name.toUpperCase(), 148, 124);
+  ctx.fillText(s.name.toUpperCase(), titleX, 124);
   ctx.fillStyle = "#c5d0e0";
   ctx.font = '500 24px Inter, system-ui, sans-serif';
   var lines = wrapLines(ctx, takeawayPlain(sid), W - 112);
@@ -933,6 +1063,7 @@ function drawShareCard(sid) {
 }
 function downloadShareCard() {
   var run = function () {
+    loadCrest(S.school, function () {
     var c = drawShareCard(S.school);
     var name = "alumni-gridiron-" + S.school + ".png";
     var done = function (href) {
@@ -941,6 +1072,7 @@ function downloadShareCard() {
     };
     if (c.toBlob) c.toBlob(function (b) { var u = URL.createObjectURL(b); done(u); setTimeout(function () { URL.revokeObjectURL(u); }, 2000); }, "image/png");
     else done(c.toDataURL("image/png"));
+    });
   };
   if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(run, run); else run();
 }
@@ -950,6 +1082,6 @@ window.__shareCardDataURL = function (sid) { return drawShareCard(sid || S.schoo
   if (isIgnorableHash(location.hash)) history.replaceState(null, "", "#");
   var raw = location.hash, i = raw.indexOf("#", 1), anchor = null;
   if (i > -1) { anchor = raw.slice(i + 1); history.replaceState(null, "", raw.slice(0, i)); }
-  parseHash(); S.anchor = anchor; buildShell(); refresh({ top: true }); S.anchor = null;
+  parseHash(); S.anchor = anchor; buildShell(); preloadCrests(); refresh({ top: true }); S.anchor = null;
 })();
 })();

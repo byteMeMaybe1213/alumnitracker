@@ -10,7 +10,7 @@ Open that link for the home page. The Ohio State dashboard is:
 
 https://bytememaybe1213.github.io/alumnitracker/app.html#/school/ohio-state
 
-The site shows school monograms and player initials. ESPN logos and NFL headshots are off unless you add `?logos=official` to a link.
+The site shows original school roundels, crests and logo-free helmets, plus player initials. ESPN logos and NFL headshots are off unless you add `?logos=official` to a link. Standalone SVG exports of those marks live in `assets/marks/svg/` and are not loaded by the page.
 
 **It updates itself** every Tuesday and Friday at 10:00 AM Eastern Standard Time (11:00 AM when daylight saving time is in effect). That is 3:00 PM UTC. Tuesday is after Monday Night Football stats usually show up. If the new numbers match what is already published, it leaves the site alone.
 
