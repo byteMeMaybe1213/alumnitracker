@@ -1,32 +1,129 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-bg="b">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Alumni Gridiron (placeholder name)</title>
-<meta name="description" content="How your school's alumni are doing in the NFL this season: weekly stats, leaders, draft history and fair per-player school comparisons.">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Alumni Gridiron (placeholder name)">
-<meta property="og:title" content="Alumni Gridiron: college alumni in the NFL">
-<meta property="og:description" content="How your school's alumni are doing in the NFL this season: weekly stats, leaders, draft history and fair per-player school comparisons.">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Alumni Gridiron: college alumni in the NFL">
-<meta name="twitter:description" content="How your school's alumni are doing in the NFL this season.">
-<meta property="og:image" content="assets/og/og-default.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Alumni Gridiron: Ohio State alumni in the NFL, through Week 11">
-<meta name="twitter:image" content="assets/og/og-default.png">
-<!-- When hosted, set og:image and twitter:image to the absolute URL of assets/og/og-default.png -->
-<meta name="theme-color" content="#0b1018">
-<link id="favicon" rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/css/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alumni Gridiron, Ohio State alumni in the NFL</title>
+<meta name="description" content="Weekly NFL stats for alumni of Ohio State, Michigan, Georgia, Alabama, Penn State and Notre Dame.">
+<meta name="theme-color" content="#000000">
+<script>
+/* Leather is the default. ?bg=black (or the older ?bg=k) is the plain black page. */
+(function () {
+  var b = new URLSearchParams(location.search).get("bg");
+  if (b === "black" || b === "k") document.documentElement.setAttribute("data-bg", "k");
+})();
+</script>
+<link rel="stylesheet" href="assets/css/neu.css">
 </head>
 <body>
-<div id="app"><div class="noscript">Loading... (this mockup needs JavaScript)</div></div>
-<noscript><p>Fan-made. Not affiliated with any school, conference, or the NFL. Stats: nflverse (CC-BY 4.0).</p></noscript>
-<script src="assets/js/icons.js"></script>
-<script src="assets/js/config.js"></script>
+<a class="skip" href="#main">Skip to the dashboard</a>
+
+<div class="console" id="console">
+  <div class="bg" aria-hidden="true">
+    <div class="bg-layer bg-b"><img src="assets/img/leather-laces.webp" alt="" width="760" height="640" decoding="async"></div>
+    <div class="bg-shade"></div>
+  </div>
+
+  <nav class="rail" aria-label="Sections">
+    <span class="rail-mark" id="railMark" aria-hidden="true"></span>
+    <div class="rail-btns">
+      <a class="rbtn is-on" href="#main" aria-current="page" aria-label="Dashboard" data-ic="chart-no-axes-column"></a>
+      <a class="rbtn" href="methodology.html" aria-label="How the numbers work" data-ic="book-open"></a>
+    </div>
+  </nav>
+
+  <main class="main" id="main" tabindex="-1">
+    <header class="top">
+      <p class="brand"><a href="index.html">Alumni <b>Gridiron</b></a></p>
+      <div class="seg schools" role="group" aria-label="School" id="schoolSeg"></div>
+      <div class="top-r">
+        <div class="dock" role="group" aria-label="Background">
+          <span>Background</span>
+          <div class="seg bgseg">
+            <button type="button" data-bg="k" aria-pressed="false">Black</button>
+            <button type="button" data-bg="b" aria-pressed="true">Leather</button>
+          </div>
+        </div>
+        <div class="dock" role="group" aria-label="Portrait style">
+          <span>Portraits</span>
+          <div class="seg avseg">
+            <button type="button" data-av="photo" aria-pressed="true">Photos</button>
+            <button type="button" data-av="avatar" aria-pressed="false">Avatars</button>
+          </div>
+        </div>
+        <button class="share-btn" type="button" id="shareBtn">Share card</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="hero" aria-labelledby="schoolName">
+        <div class="helmet" id="helmet" aria-hidden="true"></div>
+        <div class="hero-txt">
+          <h1 id="schoolName">Ohio State</h1>
+          <p class="hero-sum" id="heroSum"></p>
+          <p class="hero-meta"><span class="pill" id="weekPill"></span><span id="updated"></span></p>
+        </div>
+      </section>
+
+      <section class="card gauge" aria-labelledby="hGauge">
+        <div class="card-in">
+          <h2 id="hGauge">Who played Week 11</h2>
+          <div class="gauge-body">
+            <div class="ring" id="ring"></div>
+            <ul class="legend" id="legend"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="kpis" aria-label="Season totals" id="kpis"></section>
+
+      <section class="chartbox" aria-labelledby="hChart">
+        <div class="chart-hd">
+          <h2 id="hChart">Yards by week</h2>
+          <div class="seg statseg" role="group" aria-label="Chart stat" id="statSeg"><button type="button" data-stat="yds" aria-pressed="true">Yards</button><button type="button" data-stat="td" aria-pressed="false">TDs</button><button type="button" data-stat="tk" aria-pressed="false">Tackles</button><button type="button" data-stat="sk" aria-pressed="false">Sacks</button></div>
+          <p class="chart-sub" id="chartSub"></p>
+          <p class="chart-key" aria-hidden="true"><span><i></i><b id="keySchool">Ohio State</b></span><span><i class="k2"></i>Six-school average</span></p>
+        </div>
+        <div class="chart" id="chart" tabindex="0" role="group" aria-roledescription="chart" aria-describedby="chartLive">
+          <svg id="chartSvg" aria-hidden="true"></svg>
+          <div class="bubble" id="bubble"><b id="bubVal"></b><span id="bubWk"></span></div>
+          <p class="sr-only" id="chartLive" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <aside class="card panel" aria-labelledby="hAotw">
+        <div class="card-in">
+          <h2 id="hAotw">Alumni of Week 11</h2>
+          <div class="lead" id="lead"></div>
+          <h2 class="h-lead" id="hLeaders">Week 11 leaders</h2>
+          <ul class="ranks" id="ranks" aria-labelledby="hLeaders"></ul>
+          <h2 class="h-pos" id="hPos">Alumni by position</h2>
+          <ul class="pos" id="pos" aria-labelledby="hPos"></ul>
+        </div>
+      </aside>
+    </div>
+
+    <section class="card roster" aria-labelledby="hRoster">
+      <div class="card-in">
+        <h2 id="hRoster">Alumni on NFL rosters</h2>
+        <p class="roster-sum" id="rosterSum"></p>
+        <div class="roster-grid" id="roster"></div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <p>Fan-made. Not affiliated with any school, conference, or the NFL. Stats: nflverse (CC-BY 4.0). <a href="methodology.html">How the numbers work</a>. Helmets and shields are original artwork in school colors. Jersey-number avatars use numbers from the 2026 nflverse weekly roster. The leather football background is the default. Plain black is <code>?bg=black</code>. Player photos are used under the licenses in the credits below.</p>
+      <details id="creditBox">
+        <summary>Photo credits</summary>
+        <ul class="credits" id="credits"></ul>
+      </details>
+    </footer>
+  </main>
+</div>
+
 <script src="data/data.js"></script>
-<script src="assets/js/app.js"></script>
+<script src="assets/js/portraits.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/neu.js"></script>
 </body>
 </html>
