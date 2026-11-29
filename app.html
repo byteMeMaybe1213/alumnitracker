@@ -27,7 +27,8 @@
   <nav class="rail" aria-label="Sections">
     <span class="rail-mark" id="railMark" aria-hidden="true"></span>
     <div class="rail-btns">
-      <a class="rbtn is-on" href="#main" aria-current="page" aria-label="Dashboard" data-ic="chart-no-axes-column"></a>
+      <a class="rbtn is-on" id="navDash" href="#/school/ohio-state" aria-current="page" aria-label="Dashboard" data-ic="chart-no-axes-column"></a>
+      <a class="rbtn" id="navCompare" href="#/compare" aria-label="Compare schools" data-ic="scale"></a>
       <a class="rbtn" href="methodology.html" aria-label="How the numbers work" data-ic="book-open"></a>
     </div>
   </nav>
@@ -35,20 +36,13 @@
   <main class="main" id="main" tabindex="-1">
     <header class="top">
       <p class="brand"><a href="index.html">Alumni <b>Gridiron</b></a></p>
-      <div class="seg schools" role="group" aria-label="School" id="schoolSeg"></div>
+      <div class="school-marquee seg" id="schoolMarquee"></div>
       <div class="top-r">
         <div class="dock" role="group" aria-label="Background">
           <span>Background</span>
           <div class="seg bgseg">
             <button type="button" data-bg="k" aria-pressed="false">Black</button>
             <button type="button" data-bg="b" aria-pressed="true">Leather</button>
-          </div>
-        </div>
-        <div class="dock" role="group" aria-label="Portrait style">
-          <span>Portraits</span>
-          <div class="seg avseg">
-            <button type="button" data-av="photo" aria-pressed="true">Photos</button>
-            <button type="button" data-av="avatar" aria-pressed="false">Avatars</button>
           </div>
         </div>
         <button class="share-btn" type="button" id="shareBtn">Share card</button>
@@ -61,13 +55,13 @@
         <div class="hero-txt">
           <h1 id="schoolName">Ohio State</h1>
           <p class="hero-sum" id="heroSum"></p>
-          <p class="hero-meta"><span class="pill" id="weekPill"></span><span id="updated"></span></p>
+          <p class="hero-meta"><span class="pill" id="weekPill"></span><span id="updated"></span><a class="compare-jump" id="compareLink" href="#/compare">Compare schools</a></p>
         </div>
       </section>
 
       <section class="card gauge" aria-labelledby="hGauge">
         <div class="card-in">
-          <h2 id="hGauge">Who played Week 11</h2>
+          <h2 id="hGauge">Ohio State Alumni Who Played Week 11</h2>
           <div class="gauge-body">
             <div class="ring" id="ring"></div>
             <ul class="legend" id="legend"></ul>
@@ -79,33 +73,35 @@
 
       <section class="chartbox" aria-labelledby="hChart">
         <div class="chart-hd">
-          <h2 id="hChart">Yards by week</h2>
+          <h2 id="hChart">Ohio State Yards by Week</h2>
           <div class="seg statseg" role="group" aria-label="Chart stat" id="statSeg"><button type="button" data-stat="yds" aria-pressed="true">Yards</button><button type="button" data-stat="td" aria-pressed="false">TDs</button><button type="button" data-stat="tk" aria-pressed="false">Tackles</button><button type="button" data-stat="sk" aria-pressed="false">Sacks</button></div>
           <p class="chart-sub" id="chartSub"></p>
           <p class="chart-key" aria-hidden="true"><span><i></i><b id="keySchool">Ohio State</b></span><span><i class="k2"></i>Six-school average</span></p>
         </div>
         <div class="chart" id="chart" tabindex="0" role="group" aria-roledescription="chart" aria-describedby="chartLive">
           <svg id="chartSvg" aria-hidden="true"></svg>
-          <div class="bubble" id="bubble"><b id="bubVal"></b><span id="bubWk"></span></div>
+          <div class="bubble" id="bubble"><b id="bubVal"></b><span id="bubWk"></span><div class="bub-who" id="bubWho" hidden></div></div>
           <p class="sr-only" id="chartLive" aria-live="polite"></p>
         </div>
       </section>
 
       <aside class="card panel" aria-labelledby="hAotw">
         <div class="card-in">
-          <h2 id="hAotw">Alumni of Week 11</h2>
+          <h2 id="hAotw">Ohio State Alumni of Week 11</h2>
           <div class="lead" id="lead"></div>
-          <h2 class="h-lead" id="hLeaders">Week 11 leaders</h2>
+          <h2 class="h-lead" id="hLeaders">Ohio State Week 11 Leaders</h2>
           <ul class="ranks" id="ranks" aria-labelledby="hLeaders"></ul>
-          <h2 class="h-pos" id="hPos">Alumni by position</h2>
+          <h2 class="h-pos" id="hPos">Ohio State Alumni by Position</h2>
           <ul class="pos" id="pos" aria-labelledby="hPos"></ul>
         </div>
       </aside>
     </div>
 
+    <section class="compare" id="compare" hidden aria-labelledby="hCompare"></section>
+
     <section class="card roster" aria-labelledby="hRoster">
       <div class="card-in">
-        <h2 id="hRoster">Alumni on NFL rosters</h2>
+        <h2 id="hRoster">Ohio State Alumni on NFL Rosters</h2>
         <p class="roster-sum" id="rosterSum"></p>
         <div class="roster-grid" id="roster"></div>
       </div>

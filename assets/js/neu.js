@@ -80,7 +80,6 @@
   function onColor(hex) { var c = parseInt(hex.slice(1), 16), r = c >> 16, g = (c >> 8) & 255, b = c & 255; return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? "#10151c" : "#fff"; }
   function creditOf(rec) { return "Photo: " + rec.author + ", " + rec.license; }
   var JINK = { "ohio-state": "#F3F5F7", alabama: "#F3F5F7", georgia: "#F3F5F7", michigan: "#FFCB05", "penn-state": "#FFFFFF", "notre-dame": "#E1B12C" };
-  var AV = "photo";
   function publicMark(src, cls) {
     var mask = "url('" + src + "')";
     return '<span class="mark ' + cls + '" aria-hidden="true"><span class="rig"><img src="' + src + '" alt="" width="200" height="160" decoding="async"><span class="shine" style="-webkit-mask-image:' + mask + ';mask-image:' + mask + '"></span></span></span>';
@@ -98,9 +97,9 @@
     var cls = "port" + (kind === "lg" ? " port-lg" : "");
     var size = kind === "lg" ? 88 : kind === "roster" ? 72 : 40;
     var lazy = kind === "lg" ? 'decoding="async"' : 'loading="lazy" decoding="async"';
-    var forceAv = AV === "avatar";
-    if (rec && rec.file && !forceAv) {
-      return '<span class="' + cls + '" style="--rim:' + th.sg + '" data-credit="' + esc(creditOf(rec)) + '" tabindex="0">' +
+    if (rec && rec.file) {
+      var focus = kind === "tip" ? "" : ' tabindex="0"';
+      return '<span class="' + cls + '" style="--rim:' + th.sg + '" data-credit="' + esc(creditOf(rec)) + '"' + focus + ">" +
         '<img src="' + rec.file + '" width="' + size + '" height="' + size + '" alt="' + esc(name(p)) + '" ' + lazy + "></span>";
     }
     var num = jerseyOf(p), mark = num != null ? num : ini(p);
@@ -117,10 +116,79 @@
   window.ICONS.send = '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>';
   window.ICONS.footprints = '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/>';
   document.querySelectorAll("[data-ic]").forEach(function (el) { el.innerHTML = ic(el.getAttribute("data-ic")); });
-  var seg = $("#schoolSeg");
-  seg.innerHTML = ORDER.map(function (id) {
-    return '<button type="button" data-sid="' + id + '" aria-pressed="false"><span class="pip" style="background:' + THEME[id].pg + '"></span><span>' + esc(NAMES[id]) + "</span></button>";
-  }).join("");
+  var seg = $("#schoolMarquee");
+  var track = document.createElement("div");
+  track.className = "school-track";
+  track.id = "schoolTrack";
+  seg.appendChild(track);
+  function schoolButton(id, clone) {
+    return '<button type="button" data-sid="' + id + '"' + (clone ? ' tabindex="-1"' : "") + ' aria-pressed="false"><span class="pip" style="background:' + THEME[id].pg + '"></span><span>' + esc(NAMES[id]) + "</span></button>";
+  }
+  function schoolSetHTML(clone) { return ORDER.map(function (id) { return schoolButton(id, clone); }).join(""); }
+  var realSet = document.createElement("div");
+  realSet.className = "school-set";
+  realSet.setAttribute("role", "group");
+  realSet.setAttribute("aria-label", "School");
+  realSet.innerHTML = schoolSetHTML(false);
+  track.appendChild(realSet);
+  var cloneSet = null, loopW = 0, march = 0, marchLast = 0;
+  var marchPause = { hover: false, focus: false, touch: false };
+  function marchPaused() { return RM || marchPause.hover || marchPause.focus || marchPause.touch; }
+  function placeMarch() { track.style.transform = RM ? "" : "translate3d(" + (-march) + "px,0,0)"; }
+  function fillMarch() {
+    if (RM) { if (cloneSet) { cloneSet.remove(); cloneSet = null; } loopW = 0; placeMarch(); return; }
+    var one = realSet.getBoundingClientRect().width;
+    if (one < 8) return;
+    var copies = Math.max(1, Math.ceil(seg.clientWidth / one));
+    if (!cloneSet) {
+      cloneSet = document.createElement("div");
+      cloneSet.className = "school-set is-clone";
+      cloneSet.setAttribute("aria-hidden", "true");
+      track.appendChild(cloneSet);
+    }
+    if (cloneSet.childElementCount !== copies * ORDER.length) {
+      var html = "";
+      for (var c = 0; c < copies; c++) html += schoolSetHTML(true);
+      cloneSet.innerHTML = html;
+    }
+    loopW = cloneSet.getBoundingClientRect().left - realSet.getBoundingClientRect().left;
+    if (loopW < 8) loopW = one;
+  }
+  function revealSchool(btn) {
+    if (!btn) return;
+    if (RM) { btn.scrollIntoView({ block: "nearest", inline: "nearest" }); return; }
+    fillMarch();
+    var box = seg.getBoundingClientRect(), b = btn.getBoundingClientRect();
+    if (b.left >= box.left + 18 && b.right <= box.right - 18) return;
+    var local = b.left - track.getBoundingClientRect().left;
+    march = local - 20;
+    if (loopW > 0) march = ((march % loopW) + loopW) % loopW;
+    placeMarch();
+  }
+  function marchFrame(now) {
+    if (!marchLast) marchLast = now;
+    var dt = Math.min(0.05, (now - marchLast) / 1000);
+    marchLast = now;
+    if (!marchPaused() && loopW > 0) {
+      march = (march + dt * 30) % loopW;
+      placeMarch();
+    }
+    requestAnimationFrame(marchFrame);
+  }
+  seg.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") marchPause.hover = true; });
+  seg.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") marchPause.hover = false; });
+  seg.addEventListener("pointerdown", function (e) { if (e.pointerType !== "mouse") marchPause.touch = true; });
+  seg.addEventListener("pointerup", function () { marchPause.touch = false; });
+  seg.addEventListener("pointercancel", function () { marchPause.touch = false; });
+  seg.addEventListener("focusin", function (e) {
+    marchPause.focus = true;
+    revealSchool(e.target.closest && e.target.closest("button"));
+  });
+  seg.addEventListener("focusout", function (e) {
+    if (!seg.contains(e.relatedTarget)) marchPause.focus = false;
+  });
+  requestAnimationFrame(function () { fillMarch(); if (!RM) requestAnimationFrame(marchFrame); });
+  window.addEventListener("resize", function () { fillMarch(); });
   $("#updated").textContent = "Updated " + D.meta.built.replace(/ .*/, "");
   $("#weekPill").textContent = "Through Week " + CW[CW.length - 1] + ", Week " + PARTIAL.join(", ") + " in progress";
 
@@ -195,16 +263,6 @@
     document.querySelectorAll(".bgseg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-bg") === k)); });
     if (k === "c") replayRoutes();
   }
-  function setAv(k) {
-    AV = k === "avatar" ? "avatar" : "photo";
-    document.documentElement.setAttribute("data-av", AV);
-    document.querySelectorAll(".avseg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-av") === AV)); });
-    if (typeof CURSID === "string") render(CURSID);
-  }
-  document.querySelectorAll(".avseg button").forEach(function (b) {
-    b.addEventListener("click", function () { setAv(b.getAttribute("data-av")); });
-  });
-
   /* ---------- ring gauge ---------- */
   function ring(o) {
     var R1 = 78, R2 = 60, c1 = 2 * Math.PI * R1, c2 = 2 * Math.PI * R2, f1 = o.played / o.n, f2 = o.act / o.n;
@@ -235,7 +293,7 @@
   }
   statScale();
   function geom() {
-    var W = chart.clientWidth, H = chart.clientHeight, padL = 38, padR = 18, padT = 70, padB = 34;
+    var W = chart.clientWidth, H = chart.clientHeight, padL = 54, padR = 18, padT = 70, padB = 34;
     var slot = (W - padL - padR) / ALLW.length;
     return { W: W, H: H, padL: padL, padB: padB, padT: padT, x: function (i) { return padL + slot * (i + .5); }, y: function (v) { return padT + (H - padT - padB) * (1 - v / YMAX); }, slot: slot };
   }
@@ -247,35 +305,77 @@
     }
     return d;
   }
-  function drawChart(vals) {
-    var g = geom(), base = g.H - g.padB, n = vals.length;
+  var avgShown = null, scrub = false, whoKey = "", chartReady = RM;
+  var aotwCache = {};
+  function alumnusOfWeek(sid, week) {
+    var key = sid + ":" + week;
+    if (Object.prototype.hasOwnProperty.call(aotwCache, key)) return aotwCache[key];
+    var rows = [];
+    school(sid).live.forEach(function (p) {
+      (ST[p.id] || []).forEach(function (r) { if (r.w === week) rows.push({ p: p, r: r }); });
+    });
+    var tdOf = function (r) { return r.ptd + r.rtd + r.rectd + r.dtd; };
+    var ydOf = function (r) { return r.pyd + r.ryd + r.recyd; };
+    rows.sort(function (a, b) { return tdOf(b.r) - tdOf(a.r) || ydOf(b.r) - ydOf(a.r); });
+    return (aotwCache[key] = rows[0] || null);
+  }
+  function drawChart(vals, avgLine) {
+    if (avgLine) avgShown = avgLine;
+    var avgUse = avgShown || AVG;
+    var g = geom(), base = g.H - g.padB, n = vals.length, bleed = 18;
     var pts = vals.map(function (v, i) { return [g.x(i), g.y(v)]; });
-    pts.unshift([0, g.y(vals[0] * .82)]);                  // bleed in from the rail like the reference
+    pts.unshift([bleed, g.y((vals[0] || 0) * .82)]);
     var line = smooth(pts), lastX = pts[pts.length - 1][0];
     var o = '<defs><linearGradient id="ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ac)" stop-opacity=".30"/><stop offset=".7" stop-color="var(--ac)" stop-opacity=".05"/><stop offset="1" stop-color="var(--ac)" stop-opacity="0"/></linearGradient></defs>';
+    var mid = (g.padT + base) / 2;
+    o += '<text class="axis axis-name" text-anchor="middle" transform="translate(14 ' + mid.toFixed(1) + ') rotate(-90)">' + esc(STATS[STAT].label) + "</text>";
     for (var i = 0; i <= ALLW.length; i++) { var gx = g.padL + g.slot * i; o += '<line class="grid-v" x1="' + gx + '" y1="' + (g.padT - 30) + '" x2="' + gx + '" y2="' + base + '"/>'; }
-    // the in-progress week, shaded like the reference's right-hand block
     var fx = g.padL + g.slot * n;
-    o += '<rect class="future" x="' + fx + '" y="' + (g.padT - 30) + '" width="' + (g.W - fx) + '" height="' + (base - g.padT + 30) + '" rx="0"/>';
+    o += '<rect class="future" x="' + fx + '" y="' + (g.padT - 30) + '" width="' + Math.max(0, g.W - fx) + '" height="' + (base - g.padT + 30) + '" rx="0"/>';
     o += '<text class="future-t" x="' + (fx + (g.W - fx) / 2) + '" y="' + (g.padT - 10) + '" text-anchor="middle">' + (g.slot < 44 ? "Live" : "In progress") + '</text>';
-    o += '<path d="' + line + "L" + lastX + "," + base + "L0," + base + 'Z" fill="url(#ar)"/>';
-    var ap = AVG.map(function (v, i) { return [g.x(i), g.y(v)]; }); ap.unshift([0, g.y(AVG[0] * .82)]);
+    o += '<path d="' + line + "L" + lastX + "," + base + "L" + bleed + "," + base + 'Z" fill="url(#ar)"/>';
+    var ap = avgUse.map(function (v, i) { return [g.x(i), g.y(v)]; }); ap.unshift([bleed, g.y((avgUse[0] || 0) * .82)]);
     o += '<path class="avg" d="' + smooth(ap) + '"/>';
     o += '<path class="line" d="' + line + '"/>';
     var narrow = g.slot < 44;
     ALLW.forEach(function (w, i) { if (narrow && i % 2) return; o += '<text class="axis" x="' + g.x(i) + '" y="' + (base + 24) + '" text-anchor="middle">' + (narrow ? "" : "Wk ") + w + "</text>"; });
-    [0, YMAX / 2, YMAX].forEach(function (v) { o += '<text class="axis" x="' + (g.padL - 10) + '" y="' + (g.y(v) + 4) + '" text-anchor="end" opacity=".8">' + fmt(v, v % 1 ? 1 : 0) + "</text>"; });
-    var sx = g.x(sel), sy = g.y(vals[sel]);
-    o += '<line class="guide" x1="' + sx + '" y1="' + sy + '" x2="' + sx + '" y2="' + base + '"/>';
+    [0, YMAX / 2, YMAX].forEach(function (v) { o += '<text class="axis" x="' + (g.padL - 8) + '" y="' + (g.y(v) + 4) + '" text-anchor="end" opacity=".8">' + fmt(v, v % 1 ? 1 : 0) + "</text>"; });
+    var sx = g.x(sel), sy = g.y(vals[sel] || 0);
+    o += '<line class="guide" x1="' + sx + '" y1="' + (g.padT - 8) + '" x2="' + sx + '" y2="' + base + '"/>';
     o += '<circle class="pt-halo" cx="' + sx + '" cy="' + sy + '" r="14"/><circle class="pt" cx="' + sx + '" cy="' + sy + '" r="6.5"/>';
     svg.setAttribute("viewBox", "0 0 " + g.W + " " + g.H);
     svg.innerHTML = o;
-    var bw = bub.offsetWidth || 120; bub.style.left = Math.max(bw / 2 + 4, Math.min(g.W - bw / 2 - 4, sx)) + "px"; bub.style.top = sy + "px";
     var S = STATS[STAT];
-    $("#bubVal").textContent = fmt(vals[sel], S.d) + " " + S.unit;
-    $("#bubWk").textContent = "Week " + CW[sel] + " \u00B7 avg " + fmt(AVG[sel], STAT === "yds" || STAT === "tk" ? 0 : 1);
+    $("#bubVal").textContent = fmt(vals[sel] || 0, S.d) + " " + S.unit;
+    var avgNow = avgUse[sel] || 0;
+    $("#bubWk").textContent = "Week " + CW[sel] + " \u00B7 avg " + fmt(scrub ? AVG[sel] : avgNow, STAT === "yds" || STAT === "tk" ? 0 : 1);
+    var who = $("#bubWho");
+    var key = scrub ? CURSID + ":" + CW[sel] : "";
+    if (!scrub) {
+      if (bub.classList.contains("is-scrub") || whoKey) {
+        who.hidden = true; who.innerHTML = ""; bub.classList.remove("is-scrub");
+      }
+      whoKey = "";
+    } else if (key !== whoKey) {
+      whoKey = key;
+      var star = alumnusOfWeek(CURSID, CW[sel]);
+      bub.classList.add("is-scrub");
+      if (!star) { who.hidden = true; who.innerHTML = ""; }
+      else {
+        who.hidden = false;
+        who.innerHTML = portrait(star.p, CURSID, "tip") +
+          '<div><b class="bn">' + esc(name(star.p)) + "</b>" +
+          '<span class="bm">' + esc(star.p.pos) + " \u00B7 " + esc(star.r.tm) + " vs " + esc(star.r.opp) + "</span>" +
+          '<span class="bl">' + esc(statLine(star.r)) + "</span></div>";
+      }
+    }
+    var bw = Math.max(bub.offsetWidth || 0, scrub ? Math.min(280, g.W - 16) : 0) || 120;
+    bub.style.left = Math.max(bw / 2 + 4, Math.min(g.W - bw / 2 - 4, sx)) + "px";
+    bub.style.top = sy + "px";
+    bub.classList.toggle("is-below", sy < 120);
   }
   function morph(to) {
+    avgShown = null;
     if (!cur || RM) { cur = to.slice(); drawChart(cur); return; }
     var from = cur.slice(), t0 = performance.now(), dur = 900;
     cancelAnimationFrame(anim);
@@ -286,19 +386,61 @@
       if (k < 1) anim = requestAnimationFrame(step);
     })(t0);
   }
-  function pick(i) {
-    sel = Math.max(0, Math.min(CW.length - 1, i)); drawChart(cur);
-    $("#chartLive").textContent = "Week " + CW[sel] + ": " + fmt(cur[sel], STATS[STAT].d) + " " + STATS[STAT].label.toLowerCase();
+  function grow(to) {
+    var target = to.slice(), targetAvg = AVG.slice();
+    whoKey = "";
+    if (RM) { cur = target; avgShown = null; drawChart(cur); return; }
+    var t0 = performance.now(), dur = 1000;
+    cancelAnimationFrame(anim);
+    (function step(now) {
+      var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      cur = target.map(function (v) { return v * e; });
+      drawChart(cur, targetAvg.map(function (v) { return v * e; }));
+      if (k < 1) anim = requestAnimationFrame(step);
+      else avgShown = null;
+    })(t0);
   }
+  function pick(i) {
+    sel = Math.max(0, Math.min(CW.length - 1, i));
+    if (!cur) return;
+    whoKey = "";
+    drawChart(cur);
+    var S = STATS[STAT];
+    var line = "Week " + CW[sel] + ": " + fmt(cur[sel] || 0, S.d) + " " + S.label.toLowerCase();
+    if (scrub) {
+      var star = alumnusOfWeek(CURSID, CW[sel]);
+      if (star) line += ". Alumni of the week: " + name(star.p) + ", " + star.p.pos + ", " + star.r.tm + " vs " + star.r.opp + ".";
+    }
+    $("#chartLive").textContent = line;
+  }
+  function weekFromEvent(e) {
+    var g = geom(), r = chart.getBoundingClientRect();
+    return Math.floor((e.clientX - r.left - g.padL) / g.slot);
+  }
+  function endScrub() { scrub = false; whoKey = ""; pick(CW.length - 1); }
   chart.addEventListener("pointermove", function (e) {
-    var g = geom(), r = chart.getBoundingClientRect(), i = Math.floor((e.clientX - r.left - g.padL) / g.slot);
-    if (i !== sel && i >= 0 && i < CW.length) pick(i);
+    scrub = true;
+    var i = weekFromEvent(e);
+    if (i >= 0 && i < CW.length) pick(i);
   });
-  chart.addEventListener("pointerleave", function () { pick(CW.length - 1); });
+  chart.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse" && document.activeElement !== chart) endScrub(); });
+  chart.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "mouse") return;
+    scrub = true;
+    try { chart.setPointerCapture(e.pointerId); } catch (err) {}
+    var i = weekFromEvent(e);
+    if (i >= 0 && i < CW.length) pick(i);
+  });
+  chart.addEventListener("pointerup", function (e) { if (e.pointerType !== "mouse") endScrub(); });
+  chart.addEventListener("pointercancel", function () { endScrub(); });
   chart.addEventListener("keydown", function (e) {
-    if (e.key === "ArrowLeft") { pick(sel - 1); e.preventDefault(); }
-    if (e.key === "ArrowRight") { pick(sel + 1); e.preventDefault(); }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      scrub = true;
+      pick(sel + (e.key === "ArrowLeft" ? -1 : 1));
+      e.preventDefault();
+    }
   });
+  chart.addEventListener("blur", function () { if (scrub) endScrub(); });
   window.addEventListener("resize", function () { if (cur) drawChart(cur); });
 
   /* ---------- render a school ---------- */
@@ -322,7 +464,11 @@
     var rY = rank(sid, function (s) { return s.yds; }), rT = rank(sid, function (s) { return s.td; }), rK = rank(sid, function (s) { return s.t.tk; });
     $("#heroSum").innerHTML = '<b class="n">' + o.n + "</b> " + esc(NAMES[sid]) + " alumni are on NFL rosters. Through Week " + CW[CW.length - 1] + " they have <b>" + fmt(o.yds) + " yards</b> (#" + rY + " of six schools), <b>" + o.td + " touchdowns</b> (#" + rT + ") and <b>" + fmt(o.t.tk) + " tackles</b> (#" + rK + ").";
     // gauge
-    $("#hGauge").textContent = "Who played Week " + WEEK;
+    $("#hGauge").textContent = NAMES[sid] + " Alumni Who Played Week " + WEEK;
+    $("#hRoster").textContent = NAMES[sid] + " Alumni on NFL Rosters";
+    var cmpHref = "#/compare/" + [sid].concat(ORDER.filter(function (id) { return id !== sid; }).slice(0, 2)).join(",") + "/yds,td,tk,sk/total";
+    if ($("#compareLink")) $("#compareLink").setAttribute("href", cmpHref);
+    if ($("#navDash")) $("#navDash").setAttribute("href", "#/school/" + sid);
     updateRing(o);
     $("#legend").innerHTML = '<li><span class="dot" style="--c:var(--ac)"></span>Played Week ' + WEEK + "<b>" + o.played + "<small>of " + o.n + "</small></b></li>" +
       '<li><span class="dot" style="--c:var(--ac2)"></span>Active roster<b>' + o.act + "<small>of " + o.n + "</small></b></li>" +
@@ -348,8 +494,9 @@
     // chart
     drawStat(true);
     // Alumni of the Week: most touchdowns, then most yards; defenders appear in the leaders below
-    $("#hAotw").textContent = "Alumni of Week " + WEEK;
-    if ($("#hLeaders")) $("#hLeaders").textContent = "Week " + WEEK + " leaders";
+    $("#hAotw").textContent = NAMES[sid] + " Alumni of Week " + WEEK;
+    if ($("#hLeaders")) $("#hLeaders").textContent = NAMES[sid] + " Week " + WEEK + " Leaders";
+    if ($("#hPos")) $("#hPos").textContent = NAMES[sid] + " Alumni by Position";
     var tdOf = function (r) { return r.ptd + r.rtd + r.rectd + r.dtd; }, ydOf = function (r) { return r.pyd + r.ryd + r.recyd; };
     var t = o.wk11.slice().sort(function (a, b) { return tdOf(b.r) - tdOf(a.r) || ydOf(b.r) - ydOf(a.r); })[0];
     if (!t) {
@@ -359,7 +506,7 @@
     var big = tdOf(t.r) ? [tdOf(t.r), tdOf(t.r) === 1 ? "touchdown" : "touchdowns"] : [ydOf(t.r), "yards"];
     var recLead = (window.PORTRAITS || {})[t.p.id];
     var numLead = jerseyOf(t.p);
-    var credLead = (recLead && recLead.file && AV !== "avatar")
+    var credLead = (recLead && recLead.file)
       ? esc(creditOf(recLead))
       : (numLead != null ? "Illustrated avatar, No. " + esc(numLead) + " (2026 nflverse weekly roster)" : "Illustrated avatar");
     $("#lead").innerHTML = publicMark("assets/img/marks/" + sid + "-shield-public.webp", "crest is-shield") + portrait(t.p, sid, "lg") +
@@ -402,16 +549,14 @@
       return ap - bp || name(a).localeCompare(name(b));
     });
     var photos = list.filter(hasPhoto).length;
-    var note = AV === "avatar"
-      ? "Jersey-number avatars for all " + list.length + " alumni. Numbers come from the 2026 nflverse weekly roster. Switch to Photos to see Wikimedia Commons portraits where one passed the license and face check."
-      : photos + " Wikimedia Commons portraits (CC BY, CC BY-SA, CC0 or public domain) and " + (list.length - photos) + " jersey-number avatars. A missing photo means no usable free-licensed headshot was found, not that the number was guessed.";
+    var note = photos + " Wikimedia Commons portraits (CC BY, CC BY-SA, CC0 or public domain) and " + (list.length - photos) + " jersey-number avatars. A missing photo means no usable free-licensed headshot was found, not that the number was guessed.";
     sum.textContent = note;
     el.innerHTML = list.map(function (p) {
       var rec = (window.PORTRAITS || {})[p.id], parts = nameParts(name(p));
       return '<div class="rp">' + portrait(p, sid, "roster") +
         '<div class="rn"><span class="fn">' + esc(parts[0]) + '</span><span class="ln">' + esc(parts[1]) + "</span></div>" +
         '<div class="rs">' + esc(p.pos) + " · " + esc(p.tm) + "</div>" +
-        ((rec && rec.file && AV !== "avatar") ? "" : '<div class="fallback-flag">' + (jerseyOf(p) != null ? "No. " + esc(jerseyOf(p)) : "Avatar") + "</div>") +
+        ((rec && rec.file) ? "" : '<div class="fallback-flag">' + (jerseyOf(p) != null ? "No. " + esc(jerseyOf(p)) : "Avatar") + "</div>") +
         "</div>";
     }).join("");
   }
@@ -435,17 +580,23 @@
         '. Source: <a href="' + esc(r.sourceUrl) + '" rel="noopener noreferrer">Wikimedia Commons</a>.</li>';
     }).join("");
   }
-  function drawStat(first) {
+  function drawStat(opts) {
+    opts = opts || {};
     var S = STATS[STAT], sid = CURSID, oldMax = YMAX;
     statScale();
-    if (cur && oldMax !== YMAX) cur = cur.map(function (v) { return v * YMAX / oldMax; });   // keep the line where it is, then morph
+    if (cur && oldMax !== YMAX && !opts.grow) cur = cur.map(function (v) { return v * YMAX / oldMax; });
     $("#chartSub").textContent = "Weekly " + S.sub + ", all " + NAMES[sid] + " alumni, Weeks 1 to " + CW[CW.length - 1];
-    $("#hChart").textContent = S.label + " by week";
-    morph(school(sid).ser[STAT]);
-    $("#chart").setAttribute("aria-label", "Weekly " + S.label.toLowerCase() + " for " + NAMES[sid] + " alumni. Use the arrow keys to read each week.");
+    $("#hChart").textContent = NAMES[sid] + " " + S.label + " by Week";
+    var to = school(sid).ser[STAT].slice();
+    if (!chartReady) {
+      cur = to.map(function () { return 0; });
+      drawChart(cur, AVG.map(function () { return 0; }));
+    } else if (opts.grow) grow(to);
+    else morph(to);
+    $("#chart").setAttribute("aria-label", "Weekly " + S.label.toLowerCase() + " for " + NAMES[sid] + " alumni. The vertical axis is " + S.label + ". Use the arrow keys to read each week.");
     document.querySelectorAll("#statSeg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-stat") === STAT)); });
   }
-  $("#statSeg").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; STAT = b.getAttribute("data-stat"); drawStat(); });
+  $("#statSeg").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; STAT = b.getAttribute("data-stat"); drawStat({ grow: true }); });
 
   function shareCard() {
     var sid = CURSID, o = school(sid), th = THEME[sid];
@@ -532,6 +683,241 @@
     window.addEventListener("pointermove", function (e) { fp.style.setProperty("--fx", ((e.clientX / window.innerWidth - .5) * -40).toFixed(1) + "px"); });
   }
 
+  /* ---------- compare: a recruit lining up schools ---------- */
+  var CMP_DEFS = {
+    yds: { label: "Yards", group: "Season", higher: true, scale: true, unit: "yds", digits: 0, pd: 1, player: "yds", take: function (o) { return o.yds; } },
+    td: { label: "TDs", group: "Season", higher: true, scale: true, unit: "TD", digits: 0, pd: 2, player: "td", take: function (o) { return o.td; } },
+    tk: { label: "Tackles", group: "Season", higher: true, scale: true, unit: "tkl", digits: 0, pd: 1, player: "tk", take: function (o) { return o.t.tk; } },
+    sk: { label: "Sacks", group: "Season", higher: true, scale: true, unit: "sk", digits: 1, pd: 2, player: "sk", take: function (o) { return o.t.sk; } },
+    int: { label: "INTs", group: "Season", higher: true, scale: true, unit: "INT", digits: 0, pd: 1, player: "int", take: function (o) { return o.t.dint; } },
+    n: { label: "Alumni on rosters", group: "Roster", higher: true, scale: false, unit: "", digits: 0, take: function (o) { return o.n; } },
+    act: { label: "Active roster", group: "Roster", higher: true, scale: true, pair: true, unit: "", digits: 0, pd: 1, take: function (o) { return o.act; } },
+    played: { label: "Played Week " + WEEK, group: "Roster", higher: true, scale: true, pair: true, unit: "", digits: 0, pd: 1, take: function (o) { return o.played; } },
+    pos: { label: "Alumni by position", group: "Roster", higher: true, kind: "pos" },
+    picks: { label: "Draft picks since 2010", group: "Draft", higher: true, scale: true, unit: "picks", digits: 0, pd: 2, take: function (o) { return o.draft.picks; } },
+    round: { label: "Avg draft round", group: "Draft", higher: false, scale: false, unit: "", digits: 1, hint: "Lower is earlier", take: function (o) { return o.draft.avgRound; } },
+    pick: { label: "Avg draft pick", group: "Draft", higher: false, scale: false, unit: "", digits: 1, hint: "Lower is earlier", take: function (o) { return o.draft.avgPick; } },
+    r1: { label: "1st-round picks", group: "Draft", higher: true, scale: true, unit: "", digits: 0, pd: 2, player: "r1", take: function (o) { return o.draft.r1; } },
+    r1pos: { label: "1st-rounders by position", group: "Draft", higher: true, kind: "r1pos" },
+    last5: { label: "Picks, last 5 drafts", group: "Draft", higher: true, scale: true, unit: "picks", digits: 0, pd: 2, take: function (o) { return o.draft.last5; } },
+    pb: { label: "Pro Bowls", group: "Draft", higher: true, scale: true, unit: "", digits: 0, pd: 2, player: "pb", take: function (o) { return o.draft.pb; } }
+  };
+  var CMP_ORDER = ["yds", "td", "tk", "sk", "int", "n", "act", "played", "pos", "picks", "round", "pick", "r1", "r1pos", "last5", "pb"];
+  var CMP = { schools: ["ohio-state", "michigan", "georgia"], stats: ["yds", "td", "tk", "sk"], mode: "total" };
+
+  function playerPack(sid) {
+    var o = school(sid);
+    if (o.pack) return o;
+    var hist = D.draftHist[sid] || {};
+    var years = Object.keys(hist).map(Number);
+    var picks = years.reduce(function (a, y) { return a + (hist[y][0] || 0); }, 0);
+    var last5 = 0;
+    for (var y = D.meta.season - 4; y <= D.meta.season; y++) last5 += hist[y] ? hist[y][0] : 0;
+    var drafted = o.live.filter(function (p) { return p.dr; });
+    var withPick = drafted.filter(function (p) { return p.dk; });
+    var r1list = drafted.filter(function (p) { return p.dr === 1; });
+    var r1pos = {};
+    r1list.forEach(function (p) { var g = p.pg || "SPEC"; r1pos[g] = (r1pos[g] || 0) + 1; });
+    o.draft = {
+      picks: picks,
+      last5: last5,
+      avgRound: drafted.length ? drafted.reduce(function (a, p) { return a + p.dr; }, 0) / drafted.length : null,
+      avgPick: withPick.length ? withPick.reduce(function (a, p) { return a + p.dk; }, 0) / withPick.length : null,
+      r1: r1list.length,
+      r1pos: r1pos,
+      pb: o.live.reduce(function (a, p) { return a + (p.pb || 0); }, 0)
+    };
+    o.pack = o.live.map(function (p) {
+      var t = { yds: 0, td: 0, tk: 0, sk: 0, int: 0, pb: p.pb || 0, r1: p.dr === 1 ? 1 : 0, dk: p.dk || 999 };
+      (ST[p.id] || []).forEach(function (r) {
+        if (CW.indexOf(r.w) < 0) return;
+        t.yds += r.pyd + r.ryd + r.recyd;
+        t.td += r.ptd + r.rtd + r.rectd + r.dtd;
+        t.tk += r.tk;
+        t.sk += r.sk;
+        t.int += r.dint;
+      });
+      return { p: p, t: t };
+    });
+    return o;
+  }
+  function cmpValue(def, o, per) {
+    var raw = def.take(o);
+    if (raw == null) return null;
+    if (per && def.scale) return o.n ? raw / o.n : 0;
+    return raw;
+  }
+  function cmpText(def, o, per) {
+    var raw = def.take(o);
+    if (raw == null) return "n/a";
+    if (def.pair) {
+      if (per) return (o.n ? Math.round(raw / o.n * 1000) / 10 : 0) + "%";
+      return raw + " of " + o.n;
+    }
+    var v = cmpValue(def, o, per);
+    var d = per && def.scale ? def.pd : def.digits;
+    return fmt(v, d) + (def.unit && !per ? " " + def.unit : (per && def.scale ? " / player" : ""));
+  }
+  function isCompareHash() { return (location.hash || "").indexOf("#/compare") === 0; }
+  function readCompare() {
+    var rest = (location.hash || "").replace(/^#\/compare\/?/, "");
+    var bits = rest.split("/").filter(Boolean);
+    if (bits[0]) {
+      var ids = [];
+      bits[0].split(",").forEach(function (id) {
+        if (ORDER.indexOf(id) > -1 && ids.indexOf(id) < 0 && ids.length < 3) ids.push(id);
+      });
+      ORDER.forEach(function (id) { if (ids.length < 3 && ids.indexOf(id) < 0) ids.push(id); });
+      if (ids.length === 3) CMP.schools = ids;
+    }
+    if (bits[1]) {
+      var stats = bits[1].split(",").filter(function (k) { return CMP_DEFS[k]; });
+      if (stats.length) CMP.stats = stats;
+    }
+    if (bits[2] === "per" || bits[2] === "total") CMP.mode = bits[2];
+  }
+  function writeCompare() {
+    var next = "#/compare/" + CMP.schools.join(",") + "/" + CMP.stats.join(",") + "/" + CMP.mode;
+    if (location.hash !== next) history.replaceState(null, "", next + location.search);
+  }
+  function markNav(compareOn) {
+    var dash = $("#navDash"), cmp = $("#navCompare");
+    if (dash) {
+      dash.classList.toggle("is-on", !compareOn);
+      if (compareOn) dash.removeAttribute("aria-current"); else dash.setAttribute("aria-current", "page");
+      dash.setAttribute("href", "#/school/" + CURSID);
+    }
+    if (cmp) {
+      cmp.classList.toggle("is-on", compareOn);
+      if (compareOn) cmp.setAttribute("aria-current", "page"); else cmp.removeAttribute("aria-current");
+    }
+  }
+  function topThree(o, key) {
+    var rows = o.pack.slice();
+    var lower = key === "r1";
+    rows.sort(function (a, b) {
+      if (key === "r1") return (a.t.dk - b.t.dk) || (b.t.yds - a.t.yds);
+      return (b.t[key] || 0) - (a.t[key] || 0);
+    });
+    if (lower) rows = rows.filter(function (r) { return r.p.dr === 1; });
+    else rows = rows.filter(function (r) { return (r.t[key] || 0) > 0; });
+    return rows.slice(0, 3);
+  }
+  function miniBars(map, max, rowKey) {
+    return '<ul class="mini-pos">' + Object.keys(POSN).map(function (g) {
+      var n = map[g] || 0;
+      return '<li data-prow="' + rowKey + '" data-pos="' + g + '" data-v="' + n + '"><span>' + POSN[g] + '</span><span class="tr"><span class="fl" style="--w:' + ((n / Math.max(1, max)) * 100) + '%"></span></span><span>' + n + "</span></li>";
+    }).join("") + "</ul>";
+  }
+  function renderCompare() {
+    readCompare();
+    var per = CMP.mode === "per";
+    var root = $("#compare");
+    var schools = CMP.schools.map(playerPack);
+    var firstPlayer = null;
+    CMP.stats.some(function (k) { if (CMP_DEFS[k].player) { firstPlayer = k; return true; } return false; });
+    var chipHtml = CMP_ORDER.map(function (k) {
+      var on = CMP.stats.indexOf(k) > -1;
+      return '<button type="button" data-cmp="' + k + '" aria-pressed="' + on + '">' + esc(CMP_DEFS[k].label) + "</button>";
+    }).join("");
+    var cards = schools.map(function (o, slot) {
+      var sid = o.sid, th = THEME[sid];
+      var opts = ORDER.map(function (id) {
+        var taken = CMP.schools.indexOf(id) > -1 && CMP.schools[slot] !== id;
+        return '<option value="' + id + '"' + (id === sid ? " selected" : "") + (taken ? " disabled" : "") + ">" + esc(NAMES[id]) + "</option>";
+      }).join("");
+      var top = "";
+      if (firstPlayer) {
+        var def = CMP_DEFS[firstPlayer];
+        var stars = topThree(o, def.player);
+        top = '<div class="compare-top"><h3>Top 3 by ' + esc(def.label.toLowerCase()) + "</h3><ol>" +
+          (stars.length ? stars.map(function (row) {
+            var show = def.player === "r1" ? "Round " + row.p.dr + ", pick " + (row.p.dk || "?") : fmt(row.t[def.player], def.player === "sk" ? 1 : 0);
+            return "<li>" + portrait(row.p, sid, "tip") + '<div><div class="nm">' + esc(name(row.p)) + '</div><div class="sub">' + esc(row.p.pos) + " \u00B7 " + esc(row.p.tm) + '</div></div><span class="pv">' + esc(show) + "</span></li>";
+          }).join("") : "<li><div class=\"sub\">No alumni with this stat.</div></li>") +
+          "</ol></div>";
+      }
+      var rows = CMP.stats.map(function (k) {
+        var d = CMP_DEFS[k];
+        if (d.kind === "pos" || d.kind === "r1pos") {
+          var src = d.kind === "pos" ? o.pos : o.draft.r1pos;
+          var shown = {};
+          Object.keys(POSN).forEach(function (g) {
+            var n = src[g] || 0;
+            shown[g] = per ? (o.n ? Math.round(n / o.n * 1000) / 10 : 0) : n;
+          });
+          var maxBar = Math.max.apply(null, Object.keys(POSN).map(function (g) { return shown[g]; }).concat([1]));
+          var head = d.kind === "r1pos" ? '<b class="cv">' + (per ? fmt(o.n ? o.draft.r1 / o.n : 0, 2) + " / player" : String(o.draft.r1)) + "</b>" : "";
+          var leadV = d.kind === "r1pos" ? (per ? (o.n ? o.draft.r1 / o.n : 0) : o.draft.r1) : "";
+          return '<div class="compare-stat" data-row="' + d.kind + '"' + (d.kind === "r1pos" ? ' data-v="' + leadV + '" data-better="high"' : "") + '><div class="sl"><span>' + esc(d.label) + (per && d.kind === "pos" ? " (%)" : "") + "</span>" + head + "</div>" + miniBars(shown, maxBar, d.kind) + "</div>";
+        }
+        var better = d.higher ? "high" : "low";
+        var v = cmpValue(d, o, per);
+        return '<div class="compare-stat" data-row="' + k + '" data-v="' + (v == null ? "" : v) + '" data-better="' + better + '"><div class="sl"><span>' + esc(d.label) + (d.hint ? " (" + esc(d.hint.toLowerCase()) + ")" : "") + '</span><b class="cv">' + cmpText(d, o, per) + "</b></div></div>";
+      }).join("");
+      return '<article class="card compare-card" style="--ac:' + th.pg + ";--ac-tx:" + th.pt + ";--ac2:" + th.sg + ";--ac2-tx:" + th.st + '"><div class="card-in">' +
+        '<label>School<select data-slot="' + slot + '">' + opts + "</select></label>" +
+        "<header>" + publicMark("assets/img/marks/" + sid + "-public.webp", "is-helm cmp-helm") +
+        "<div><h2>" + esc(NAMES[sid]) + '</h2><p class="alumni-n">' + o.n + " alumni in the NFL</p></div>" +
+        publicMark("assets/img/marks/" + sid + "-shield-public.webp", "is-shield cmp-shield") +
+        "</header>" +
+        top + '<div class="compare-stats">' + rows + "</div></div></article>";
+    }).join("");
+    root.innerHTML = '<h1 id="hCompare">Compare schools</h1>' +
+      '<p class="compare-intro">A recruit\'s view of how alumni from each school are doing in the NFL. Choose up to three schools. The same stats line up on every card, and the leader in each row is highlighted. Draft counts since 2010 come from nflverse draft picks. Averages, 1st-round lists and Pro Bowls are the alumni in the league now.</p>' +
+      '<div class="compare-bar"><div class="seg" role="group" aria-label="Totals or per player">' +
+      '<button type="button" data-mode="total" aria-pressed="' + (CMP.mode === "total") + '">Totals</button>' +
+      '<button type="button" data-mode="per" aria-pressed="' + (CMP.mode === "per") + '">Per player</button></div>' +
+      '<div class="compare-chips" role="group" aria-label="Stats to show">' + chipHtml + "</div></div>" +
+      '<div class="compare-row">' + cards + "</div>";
+    ["pos", "r1pos"].forEach(function (key) {
+      Object.keys(POSN).forEach(function (g) {
+        var peers = [].slice.call(root.querySelectorAll('[data-prow="' + key + '"][data-pos="' + g + '"]'));
+        var best = 0;
+        peers.forEach(function (el) { best = Math.max(best, parseFloat(el.getAttribute("data-v")) || 0); });
+        if (best <= 0) return;
+        peers.forEach(function (el) { if ((parseFloat(el.getAttribute("data-v")) || 0) === best) el.classList.add("is-lead"); });
+      });
+    });
+    root.querySelectorAll("[data-row]").forEach(function (row) {
+      var id = row.getAttribute("data-row");
+      if (id === "pos") return;
+      var peers = [].slice.call(root.querySelectorAll('[data-row="' + id + '"]'));
+      var nums = peers.map(function (el) { return el.getAttribute("data-v") === "" ? null : parseFloat(el.getAttribute("data-v")); });
+      var better = row.getAttribute("data-better") === "low" ? "low" : "high";
+      var best = null;
+      nums.forEach(function (n) { if (n == null || isNaN(n)) return; if (best == null || (better === "low" ? n < best : n > best)) best = n; });
+      if (best == null) return;
+      peers.forEach(function (el, i) { if (nums[i] != null && Math.abs(nums[i] - best) < 1e-9) el.classList.add("is-lead"); });
+    });
+    if (!root._wired) {
+      root._wired = true;
+      root.addEventListener("click", function (e) {
+        var mode = e.target.closest("[data-mode]");
+        if (mode) { CMP.mode = mode.getAttribute("data-mode"); writeCompare(); renderCompare(); return; }
+        var chip = e.target.closest("[data-cmp]");
+        if (chip) {
+          var k = chip.getAttribute("data-cmp");
+          var i = CMP.stats.indexOf(k);
+          if (i > -1) { if (CMP.stats.length === 1) return; CMP.stats.splice(i, 1); }
+          else CMP.stats.push(k);
+          writeCompare(); renderCompare();
+        }
+      });
+      root.addEventListener("change", function (e) {
+        var sel = e.target.closest("select[data-slot]");
+        if (!sel) return;
+        var slot = parseInt(sel.getAttribute("data-slot"), 10);
+        var id = sel.value;
+        if (CMP.schools.indexOf(id) > -1 && CMP.schools[slot] !== id) { sel.value = CMP.schools[slot]; return; }
+        CMP.schools[slot] = id;
+        writeCompare(); renderCompare();
+      });
+    }
+    bindCards();
+    document.title = "Alumni Gridiron, compare schools";
+  }
+
   /* ---------- boot ---------- */
   function schoolFromLocation() {
     var q = new URLSearchParams(location.search);
@@ -544,25 +930,41 @@
     var next = "#/school/" + sid;
     if (location.hash !== next) history.replaceState(null, "", next + location.search);
   }
+  function applyRoute() {
+    var onCompare = isCompareHash();
+    document.body.setAttribute("data-view", onCompare ? "compare" : "school");
+    var cmp = $("#compare");
+    if (cmp) cmp.hidden = !onCompare;
+    markNav(onCompare);
+    if (onCompare) { renderCompare(); return; }
+    render(schoolFromLocation(), !$("#ring").firstChild);
+  }
   seg.addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (!b) return;
     var sid = b.getAttribute("data-sid");
     rememberSchool(sid);
-    render(sid);
+    applyRoute();
   });
   var shareBtn = $("#shareBtn");
   if (shareBtn) shareBtn.addEventListener("click", shareCard);
   var q = new URLSearchParams(location.search);
   var bgq = (q.get("bg") || "").toLowerCase();
   setBg(bgq === "black" || bgq === "k" ? "k" : "b");
-  if (q.get("av") === "avatar") { AV = "avatar"; document.documentElement.setAttribute("data-av", "avatar"); document.querySelectorAll(".avseg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-av") === "avatar")); }); }
+  try { ["ag-av", "ag-portrait", "portrait-mode"].forEach(function (k) { localStorage.removeItem(k); }); } catch (err) {}
   if (!RM) document.documentElement.classList.add("boot");
-  render(schoolFromLocation(), true);
-  window.addEventListener("hashchange", function () {
-    var sid = schoolFromLocation();
-    if (sid !== CURSID) render(sid);
-  });
+  applyRoute();
+  if (!RM && window.IntersectionObserver) {
+    var chartIO = new IntersectionObserver(function (ents) {
+      if (chartReady) return;
+      if (!ents.some(function (en) { return en.isIntersecting; })) return;
+      chartReady = true;
+      if (isCompareHash()) return;
+      grow(school(CURSID).ser[STAT].slice());
+    }, { threshold: 0.25 });
+    chartIO.observe(chart);
+  }
+  window.addEventListener("hashchange", applyRoute);
   requestAnimationFrame(function () { requestAnimationFrame(function () { document.documentElement.classList.remove("boot"); }); });
-  window.__render = render; window.__setBg = setBg; window.__setAv = setAv; window.__share = shareCard;
+  window.__render = render; window.__setBg = setBg; window.__share = shareCard; window.__compare = renderCompare; window.__grow = function () { grow(school(CURSID).ser[STAT].slice()); };
 })();
