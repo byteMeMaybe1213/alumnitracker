@@ -1,0 +1,36 @@
+[
+  {
+    "id": "00-0037239",
+    "name": "Chris Olave",
+    "pos": "WR",
+    "qid": "Q72939793",
+    "file": "assets/img/headshots/00-0037239.webp",
+    "author": "Maize & Blue Nation",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:IX8A4137_(45339431234)_(cropped).jpg",
+    "commonsTitle": "File:IX8A4137 (45339431234) (cropped).jpg",
+    "originalFile": "IX8A4137 (45339431234) (cropped).jpg",
+    "wikidataLabel": "Chris Olave",
+    "crop": "yunet:0.71",
+    "bytes": 13722,
+    "reason": "The only Commons file is a rear or side-on action shot; the face is not visible, so it is not a usable head-and-shoulders portrait. The mockup uses an illustrated avatar instead."
+  },
+  {
+    "id": "00-0038609",
+    "name": "Luke Wypler",
+    "pos": "C",
+    "qid": "Q115948455",
+    "file": "assets/img/headshots/00-0038609.webp",
+    "author": "Maize & Blue Nation",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Luke_Wypler_(November_26,_2022).jpg",
+    "commonsTitle": "File:Luke Wypler (November 26, 2022).jpg",
+    "originalFile": "Luke Wypler (November 26, 2022).jpg",
+    "wikidataLabel": "Luke Wypler",
+    "crop": "upper-center",
+    "bytes": 15588,
+    "reason": "The only Commons file is a rear or side-on action shot; the face is not visible, so it is not a usable head-and-shoulders portrait. The mockup uses an illustrated avatar instead."
+  }
+]

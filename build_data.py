@@ -2,8 +2,10 @@
 """Build data/data.js for the 'Alumni Gridiron' mockup (placeholder name).
 
 Data: nflverse (CC-BY 4.0). Downloads public release files if missing:
-  players.csv, stats_player_week_<season>.parquet, snap_counts_<season>.csv, draft_picks.csv, teams_colors_logos.csv
-School logo URLs (ESPN NCAA ids) and NFL logo URLs are stored as hotlinks only; image files are never bundled.
+  players.csv, stats_player_week_<season>.parquet, snap_counts_<season>.csv,
+  draft_picks.csv, teams_colors_logos.csv, roster_weekly_<season>.csv
+Jersey numbers come from the weekly roster, joined on gsis_id.
+Official school logos and NFL headshot URLs are not written into the public file.
 Output: data/data.js  ->  window.DATA = {...}  (embedded so index.html works offline)
 
 Run:  python build_data.py [--season 2026] [--raw ./raw]
@@ -35,7 +37,7 @@ SCHOOLS = [
     # (#080b11, #10161f, #171f2c): contrast >= 4.5 for text, and for button fill vs on-fill text.
     # If the official primary is too dark on Sunday Night (navy, or scarlet as text), use the official
     # secondary or a same-hue lightened variant. Button fills prefer the official primary when white
-    # (or dark) text on that fill already passes. espnId is only used to build a hotlinked logo URL.
+    # (or dark) text on that fill already passes. espnId is dropped from the public file.
     # Chart colours stay distinguishable when all six schools share one chart (three reds, three navies).
     dict(id="ohio-state", name="Ohio State", short="OSU", mono="OS", espnId=194,
          primary="#BB0000", secondary="#A7B1B7",
@@ -79,24 +81,6 @@ ALIASES = {
 }
 # NOTE: "Ohio", "Miami (Ohio)", "Michigan State/Michigan St.", "Georgia Tech", "Georgia Southern",
 # "Alabama A&M" etc. are DIFFERENT schools and are intentionally NOT aliased.
-
-def thumb_url(url):
-    """Rewrite NFL CDN URLs to a 96px face crop so we never hotlink 4MB originals. Images stay on the CDN."""
-    if not isinstance(url, str) or not url.startswith("http"):
-        return None
-    return re.sub(
-        r"(https://static\.www\.nfl\.com/image/(?:upload|private)/)(?:[^/]+/)?(league/.+)",
-        r"\1c_thumb,w_96,h_96,g_face,f_auto,q_auto/\2",
-        url,
-    )
-
-def espn_small(url, px):
-    """ESPN serves 500px logo PNGs (up to 130 KB). Its public 'combiner' resizer returns a small PNG (about 1-8 KB).
-    Still a hotlink: nothing is bundled."""
-    if not isinstance(url, str) or "espncdn.com/i/" not in url:
-        return url
-    path = url.split("espncdn.com", 1)[1]
-    return f"https://a.espncdn.com/combiner/i?img={path}&w={px}&h={px}"
 
 def norm(name):
     return ALIASES.get(re.sub(r"\s+", " ", str(name).strip().lower()))
@@ -174,6 +158,7 @@ def main():
     fetch(f"{BASE}/snap_counts/snap_counts_{a.season}.csv", f"{raw}/snap_counts_{a.season}.csv")
     fetch(f"{BASE}/draft_picks/draft_picks.csv", f"{raw}/draft_picks.csv")
     fetch(f"{BASE}/teams/teams_colors_logos.csv", f"{raw}/teams_colors_logos.csv")
+    fetch(f"{BASE}/weekly_rosters/roster_weekly_{a.season}.csv", f"{raw}/roster_weekly_{a.season}.csv")
 
     players = pd.read_csv(f"{raw}/players.csv", low_memory=False)
     stats = pd.read_parquet(f"{raw}/stats_week_{a.season}.parquet")
@@ -240,7 +225,6 @@ def main():
             "pb": int(dget(g, "probowls") or 0), "ap": int(dget(g, "allpro") or 0),
             "av": None if dget(g, "car_av") is None else int(dget(g, "car_av")),
             "col": r.college_name, "m": r.mem,
-            "hs": thumb_url(r.headshot) if "headshot" in r.index else None,
         })
 
     # ---- 4. weekly stats rows for those players -------------------------------------------
@@ -274,6 +258,27 @@ def main():
     for g in rows:
         rows[g].sort(key=lambda x: x[0])
 
+    # Jersey numbers from the weekly roster. Latest week that lists a number wins.
+    # A missing number stays missing; the page falls back to initials rather than guessing.
+    roster = pd.read_csv(f"{raw}/roster_weekly_{a.season}.csv", low_memory=False)
+    need_columns(roster, ["gsis_id", "jersey_number", "week"], f"roster_weekly_{a.season}.csv")
+    jersey = {}
+    numbered = roster[roster.gsis_id.notna() & roster.jersey_number.notna()].copy()
+    numbered["week"] = pd.to_numeric(numbered.week, errors="coerce").fillna(0)
+    numbered = numbered.sort_values("week")
+    for r in numbered.drop_duplicates("gsis_id", keep="last").itertuples(index=False):
+        raw_n = r.jersey_number
+        if isinstance(raw_n, float) and raw_n == int(raw_n):
+            raw_n = int(raw_n)
+        text_n = str(raw_n).strip()
+        if text_n.endswith(".0"):
+            text_n = text_n[:-2]
+        if text_n and text_n.lower() != "nan":
+            jersey[r.gsis_id] = text_n
+    for p in prow:
+        if p["id"] in jersey:
+            p["jn"] = jersey[p["id"]]
+
     # ---- 5. drafted-from history per school (draft file uses 'Ohio St.' etc., so normalise) --
     draft["sid"] = draft.college.map(norm)
     dh = {}
@@ -295,21 +300,19 @@ def main():
         "title": "Alumni Gridiron (placeholder name)", "season": a.season, "latestWeek": latest_week,
         "weeks": sorted(int(w) for w in st.week.unique()), "gamesByWeek": gpw, "partialWeeks": partial, "defaultWeek": default_week,
         "built": datetime.datetime.now().strftime("%Y-%m-%d %H:%M %Z").strip(),
-        "sources": ["nflverse players.csv", f"nflverse stats_player_week_{a.season}", f"nflverse snap_counts_{a.season}", "nflverse draft_picks.csv", "nflverse teams_colors_logos.csv (logo URLs only)"],
+        "sources": ["nflverse players.csv", f"nflverse stats_player_week_{a.season}", f"nflverse snap_counts_{a.season}", "nflverse draft_picks.csv", "nflverse teams_colors_logos.csv (team names)", f"nflverse roster_weekly_{a.season} (jersey numbers)"],
         "positionGroups": POS_GROUP_ORDER, "statFields": STAT_FIELDS,
     }
     schools = []
     for sch in SCHOOLS:
         row = dict(sch)
-        full = f"https://a.espncdn.com/i/teamlogos/ncaa/500/{sch['espnId']}.png"
-        row["logo"] = espn_small(full, 192)      # hero / compare banner (shown at 72-96 px)
-        row["logoSm"] = espn_small(full, 64)     # header, tables, badges (shown at 24-36 px)
+        row.pop("espnId", None)  # only ever used to hotlink an official logo
         schools.append(row)
     teams = pd.read_csv(f"{raw}/teams_colors_logos.csv")
-    need_columns(teams, ["team_abbr", "team_name", "team_logo_espn"], "teams_colors_logos.csv")
+    need_columns(teams, ["team_abbr", "team_name"], "teams_colors_logos.csv")
     nfl = {}
     for _, r in teams.iterrows():
-        nfl[str(r.team_abbr)] = {"name": r.team_name, "logo": espn_small(r.team_logo_espn, 48)}  # shown at 22 px
+        nfl[str(r.team_abbr)] = {"name": r.team_name}
     data = {"meta": meta, "schools": schools, "players": prow, "stats": rows, "draftHist": dh, "nflTeams": nfl}
 
     # ---- refuse to replace a good snapshot with an empty or broken one ----------------------
@@ -373,8 +376,8 @@ def main():
             f = p["m"][sid]
             c["exact"] += bool(f & 1); c["final"] += bool(f & 2); c["any"] += bool(f & 4)
         print(f"  {sid:12s} in league now -> exact {c['exact']:3d} | final {c['final']:3d} | any {c['any']:3d}")
-    has = sum(1 for p in prow if p.get("hs"))
-    print(f"headshot URLs present: {has} / {len(prow)} ({100*has/len(prow):.1f}%) among kept players")
+    has = sum(1 for p in prow if p.get("jn"))
+    print(f"jersey numbers present: {has} / {len(prow)} ({100 * has / len(prow):.1f}%) among kept players")
     print(("wrote " if wrote else "kept ") + a.out, os.path.getsize(a.out) // 1024, "KB")
 
 if __name__ == "__main__":

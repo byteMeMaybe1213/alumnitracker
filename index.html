@@ -14,18 +14,18 @@
 <meta property="og:image:alt" content="Alumni Gridiron: Ohio State alumni in the NFL, through Week 11">
 <meta name="twitter:image" content="assets/og/og-default.png">
 <!-- When hosted, set og:image and twitter:image to the absolute URL of assets/og/og-default.png -->
-<meta name="theme-color" content="#0b1018">
+<meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="assets/css/landing.css"></head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="lp-top"><div class="wrap lp-top-in"><a class="lp-brand" href="index.html"><span class="lp-mark" aria-hidden="true">AG</span>Alumni Gridiron <span class="ph">placeholder name</span></a>
-<nav aria-label="Main"><a href="app.html#/school/ohio-state">Dashboard</a><a href="app.html#/compare/ohio-state/alabama">Compare</a><a href="app.html#/leaderboard">Scoreboard</a></nav></div></header>
+<nav aria-label="Main"><a href="app.html#/school/ohio-state">Dashboard</a><a href="methodology.html">How the numbers work</a></nav></div></header>
 <main id="main">
 <section class="lp-hero"><div class="wrap lp-hero-in">
   <div class="lp-copy">
     <h1>How are your school's alumni doing in the NFL?</h1>
-    <p class="lead">Every week: who played, who scored, who leads, and a fair head-to-head with your rivals. One page per school, built on free, open NFL data.</p>
-    <div class="cta"><a class="big pri" id="ctaMain" href="app.html#/school/ohio-state">See Ohio State's alumni</a><a class="big sec" href="app.html#/compare/ohio-state/alabama">Ohio State vs Alabama</a></div>
+    <p class="lead">Every week: who played, who scored, and who leads in yards, touchdowns, tackles and sacks. One page per school, built on free, open NFL data.</p>
+    <div class="cta"><a class="big pri" id="ctaMain" href="app.html#/school/ohio-state">See Ohio State's alumni</a><a class="big sec" href="app.html#/school/michigan">See Michigan</a></div>
     <p class="pick-lab" id="pickLab">Or pick your school:</p>
     <ul class="pick" id="pick" aria-labelledby="pickLab"></ul>
   </div>
@@ -38,7 +38,7 @@
 <section class="wrap aud" aria-labelledby="audT">
   <h2 id="audT">Built for three kinds of fans</h2>
   <div class="aud-grid">
-    <article><h3>Fans</h3><p>Settle the argument with numbers that hold up: complete weeks only, counted per player, so a bigger roster does not win by default.</p><a href="app.html#/leaderboard">Open the school scoreboard</a></article>
+    <article><h3>Fans</h3><p>Settle the argument with numbers that hold up: complete weeks only, and a rank among the six schools for yards, touchdowns, tackles and sacks.</p><a href="app.html#/school/ohio-state">Open the Ohio State page</a></article>
     <article><h3>Recruits and families</h3><p>See where a program's players end up: how many are on NFL rosters, how many were first-round picks, and how they are playing this season.</p><a href="app.html#/school/georgia">Try Georgia</a></article>
     <article><h3>Programs, collectives and alumni clubs</h3><p>Your NFL pipeline in your colors, updated every week, ready to share with recruits, donors and members.</p><a href="#suT">Ask about a branded version</a></article>
   </div>
@@ -51,7 +51,7 @@
 </section>
 </main>
 <footer class="wrap lp-foot">
-  <p><b>Data:</b> <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noopener">nflverse</a> (CC-BY 4.0). <a href="app.html#/methodology">How the numbers work</a> &middot; <a href="sidebyside.html">Compare the two themes side by side</a></p>
+  <p><b>Data:</b> <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noopener">nflverse</a> (CC-BY 4.0). <a href="methodology.html">How the numbers work</a></p>
   <p>Unofficial fan mockup. "Alumni Gridiron" is a placeholder name. No salary data.</p>
   <p>Fan-made. Not affiliated with any school, conference, or the NFL. Stats: nflverse (CC-BY 4.0).</p>
 </footer>
@@ -62,18 +62,19 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   /* same definitions as the app: final-school rule, alumni in the league now, complete weeks only */
   var rows = D.schools.map(function (s) {
-    var live = P.filter(function (p) { return p.lg && ((p.m[s.id] || 0) & 2); }), ppr = 0, ip = D.meta.statFields.indexOf("ppr");
-    live.forEach(function (p) { (D.stats[p.id] || []).forEach(function (r) { if (cw.indexOf(r[0]) > -1) ppr += r[ip]; }); });
-    return { s: s, n: live.length, per: live.length ? ppr / live.length : 0 };
+    var live = P.filter(function (p) { return p.lg && ((p.m[s.id] || 0) & 2); }), yds = 0;
+    var ip = D.meta.statFields.indexOf("pyd"), ir = D.meta.statFields.indexOf("ryd"), ic = D.meta.statFields.indexOf("recyd");
+    live.forEach(function (p) { (D.stats[p.id] || []).forEach(function (r) { if (cw.indexOf(r[0]) > -1) yds += r[ip] + r[ir] + r[ic]; }); });
+    return { s: s, n: live.length, yds: yds };
   });
   document.getElementById("pick").innerHTML = rows.map(function (r) {
     return '<li><a href="app.html#/school/' + r.s.id + '"><span class="dot" style="background:' + r.s.primary + ';box-shadow:inset 0 0 0 2px ' + r.s.secondary + '"></span>' + esc(r.s.name) + '<span class="cnt">' + r.n + ' in the NFL</span></a></li>';
   }).join("");
-  var total = rows.reduce(function (a, r) { return a + r.n; }, 0), best = rows.slice().sort(function (a, b) { return b.per - a.per; })[0];
+  var total = rows.reduce(function (a, r) { return a + r.n; }, 0), best = rows.slice().sort(function (a, b) { return b.yds - a.yds; })[0];
   document.getElementById("facts").innerHTML =
     '<div><b>' + total + '</b><span>alumni of six schools on NFL rosters this season</span></div>' +
     '<div><b>Week ' + last + '</b><span>latest complete week' + (part.length ? ' (Week ' + part.join(", ") + ' in progress)' : '') + '</span></div>' +
-    '<div><b>' + esc(best.s.name) + '</b><span>most fantasy points per player so far, ' + best.per.toFixed(1) + ' each</span></div>' +
+    '<div><b>' + esc(best.s.name) + '</b><span>most yards so far, ' + Math.round(best.yds).toLocaleString("en-US") + ' passing, rushing and receiving</span></div>' +
     '<div><b>Free data</b><span>nflverse open data, updated weekly</span></div>';
   var f = document.getElementById("su"), m = document.getElementById("suMsg"), e = document.getElementById("suE");
   f.addEventListener("submit", function (ev) { ev.preventDefault();

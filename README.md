@@ -10,7 +10,7 @@ Open that link for the home page. The Ohio State dashboard is:
 
 https://bytememaybe1213.github.io/alumnitracker/app.html#/school/ohio-state
 
-The site shows school monograms and player initials. ESPN logos and NFL headshots are off unless you add `?logos=official` to a link.
+The page is black, with raised cards. Each school uses its own two colors. Helmets and shields are original artwork (no letters, no official logos). A player photo appears only when Wikimedia Commons has a free-licensed headshot. Everyone else gets a jersey-number avatar. There is no fantasy score and no "official logos" link.
 
 **It updates itself** every Tuesday and Friday at 10:00 AM Eastern Standard Time (11:00 AM when daylight saving time is in effect). That is 3:00 PM UTC. Tuesday is after Monday Night Football stats usually show up. If the new numbers match what is already published, it leaves the site alone.
 
@@ -32,9 +32,10 @@ Scheduled updates only run from the `main` branch, after this workflow file is o
 
 ## What's in this folder
 
-- `index.html` is the landing page. `app.html` is the dashboard. `sidebyside.html` shows both color themes.
-- `data/data.js` is the stats the pages read. Paths are relative, so the site works at `/alumnitracker/` on GitHub Pages.
-- `build_data.py` rebuilds `data/data.js`. It downloads public nflverse files into `--raw` (that folder is not committed). If a download fails or the result looks empty, the script stops with an error and does not replace a good `data/data.js`.
+- `index.html` is the landing page. `app.html` is the dashboard. `methodology.html` explains the counting rules.
+- `data/data.js` is the stats the pages read, including jersey numbers from the weekly roster. Paths are relative, so the site works at `/alumnitracker/` on GitHub Pages.
+- `build_data.py` rebuilds `data/data.js`. It downloads public nflverse files into `--raw` (that folder is not committed). If a download fails or the result looks empty, the script stops with an error and does not replace a good `data/data.js`. It does not write official logo or NFL headshot URLs.
+- `tools/fetch_wikidata_portraits.py` refreshes the Commons portrait cache. The weekly job does not need Wikimedia to be up; the reviewed photos and `CREDITS.json` are already in the repo.
 
 ```
 pip install pandas pyarrow
