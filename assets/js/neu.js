@@ -305,7 +305,12 @@
     }
     return d;
   }
-  var avgShown = null, scrub = false, whoKey = "", chartReady = RM;
+  var avgShown = null, scrub = false, whoKey = "", chartReady = RM, drawT = RM ? 1 : 0;
+  function easeIO(k) {
+    if (k <= 0) return 0;
+    if (k >= 1) return 1;
+    return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  }
   var aotwCache = {};
   function alumnusOfWeek(sid, week) {
     var key = sid + ":" + week;
@@ -326,25 +331,48 @@
     var pts = vals.map(function (v, i) { return [g.x(i), g.y(v)]; });
     pts.unshift([bleed, g.y((vals[0] || 0) * .82)]);
     var line = smooth(pts), lastX = pts[pts.length - 1][0];
-    var o = '<defs><linearGradient id="ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ac)" stop-opacity=".30"/><stop offset=".7" stop-color="var(--ac)" stop-opacity=".05"/><stop offset="1" stop-color="var(--ac)" stop-opacity="0"/></linearGradient></defs>';
+    var revealing = !RM && !scrub && drawT < 1;
+    var fin = revealing ? Math.max(0, (drawT - 0.88) / 0.12) : 1;
+    var pop = fin <= 0 ? 0 : 0.62 + 0.38 * (1 - Math.pow(1 - Math.min(1, fin), 3));
+    var o = '<defs><linearGradient id="ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ac)" stop-opacity=".30"/><stop offset=".7" stop-color="var(--ac)" stop-opacity=".05"/><stop offset="1" stop-color="var(--ac)" stop-opacity="0"/></linearGradient>';
+    if (revealing) {
+      o += '<clipPath id="areaClip" clipPathUnits="userSpaceOnUse"><rect class="area-clip" x="0" y="0" width="0" height="' + g.H + '"/></clipPath>';
+      o += '<clipPath id="avgClip" clipPathUnits="userSpaceOnUse"><rect class="avg-clip" x="0" y="0" width="0" height="' + g.H + '"/></clipPath>';
+    }
+    o += "</defs>";
     var mid = (g.padT + base) / 2;
     o += '<text class="axis axis-name" text-anchor="middle" transform="translate(14 ' + mid.toFixed(1) + ') rotate(-90)">' + esc(STATS[STAT].label) + "</text>";
     for (var i = 0; i <= ALLW.length; i++) { var gx = g.padL + g.slot * i; o += '<line class="grid-v" x1="' + gx + '" y1="' + (g.padT - 30) + '" x2="' + gx + '" y2="' + base + '"/>'; }
     var fx = g.padL + g.slot * n;
     o += '<rect class="future" x="' + fx + '" y="' + (g.padT - 30) + '" width="' + Math.max(0, g.W - fx) + '" height="' + (base - g.padT + 30) + '" rx="0"/>';
     o += '<text class="future-t" x="' + (fx + (g.W - fx) / 2) + '" y="' + (g.padT - 10) + '" text-anchor="middle">' + (g.slot < 44 ? "Live" : "In progress") + '</text>';
-    o += '<path d="' + line + "L" + lastX + "," + base + "L" + bleed + "," + base + 'Z" fill="url(#ar)"/>';
+    o += '<path class="area" d="' + line + "L" + lastX + "," + base + "L" + bleed + "," + base + 'Z" fill="url(#ar)"' + (revealing ? ' clip-path="url(#areaClip)"' : "") + "/>";
     var ap = avgUse.map(function (v, i) { return [g.x(i), g.y(v)]; }); ap.unshift([bleed, g.y((avgUse[0] || 0) * .82)]);
-    o += '<path class="avg" d="' + smooth(ap) + '"/>';
+    o += '<path class="avg" d="' + smooth(ap) + '"' + (revealing ? ' clip-path="url(#avgClip)"' : "") + "/>";
     o += '<path class="line" d="' + line + '"/>';
     var narrow = g.slot < 44;
     ALLW.forEach(function (w, i) { if (narrow && i % 2) return; o += '<text class="axis" x="' + g.x(i) + '" y="' + (base + 24) + '" text-anchor="middle">' + (narrow ? "" : "Wk ") + w + "</text>"; });
     [0, YMAX / 2, YMAX].forEach(function (v) { o += '<text class="axis" x="' + (g.padL - 8) + '" y="' + (g.y(v) + 4) + '" text-anchor="end" opacity=".8">' + fmt(v, v % 1 ? 1 : 0) + "</text>"; });
     var sx = g.x(sel), sy = g.y(vals[sel] || 0);
-    o += '<line class="guide" x1="' + sx + '" y1="' + (g.padT - 8) + '" x2="' + sx + '" y2="' + base + '"/>';
-    o += '<circle class="pt-halo" cx="' + sx + '" cy="' + sy + '" r="14"/><circle class="pt" cx="' + sx + '" cy="' + sy + '" r="6.5"/>';
+    o += '<line class="guide" x1="' + sx + '" y1="' + (g.padT - 8) + '" x2="' + sx + '" y2="' + base + '" opacity="' + fin.toFixed(3) + '"/>';
+    o += '<circle class="pt-halo" cx="' + sx + '" cy="' + sy + '" r="' + (14 * pop).toFixed(2) + '" opacity="' + fin.toFixed(3) + '"/><circle class="pt" cx="' + sx + '" cy="' + sy + '" r="' + (6.5 * pop).toFixed(2) + '" opacity="' + fin.toFixed(3) + '"/>';
     svg.setAttribute("viewBox", "0 0 " + g.W + " " + g.H);
     svg.innerHTML = o;
+    chart.classList.toggle("is-drawing", revealing);
+    if (revealing) {
+      var lineEl = svg.querySelector(".line"), avgEl = svg.querySelector(".avg");
+      var len = lineEl.getTotalLength() || 1, schoolP = easeIO(Math.min(1, drawT / 0.84));
+      var avgP = easeIO(Math.min(1, Math.max(0, (drawT - 0.12) / 0.84)));
+      lineEl.setAttribute("stroke-dasharray", len.toFixed(1));
+      lineEl.setAttribute("stroke-dashoffset", ((1 - schoolP) * len + (schoolP < 0.02 ? 8 : 0)).toFixed(1));
+      var head = lineEl.getPointAtLength(Math.max(0, Math.min(len, schoolP * len)));
+      svg.querySelector(".area-clip").setAttribute("width", schoolP < 0.02 ? "0" : head.x.toFixed(1));
+      var aLen = avgEl.getTotalLength() || 1;
+      var aHead = avgEl.getPointAtLength(Math.max(0, Math.min(aLen, avgP * aLen)));
+      svg.querySelector(".avg-clip").setAttribute("width", avgP <= 0 ? "0" : aHead.x.toFixed(1));
+    }
+    bub.style.opacity = revealing ? String(fin) : "";
+    bub.style.setProperty("--pop", revealing ? String(0.86 + 0.14 * Math.min(1, fin)) : "1");
     var S = STATS[STAT];
     $("#bubVal").textContent = fmt(vals[sel] || 0, S.d) + " " + S.unit;
     var avgNow = avgUse[sel] || 0;
@@ -376,6 +404,7 @@
   }
   function morph(to) {
     avgShown = null;
+    drawT = 1;
     if (!cur || RM) { cur = to.slice(); drawChart(cur); return; }
     var from = cur.slice(), t0 = performance.now(), dur = 900;
     cancelAnimationFrame(anim);
@@ -386,18 +415,28 @@
       if (k < 1) anim = requestAnimationFrame(step);
     })(t0);
   }
-  function grow(to) {
-    var target = to.slice(), targetAvg = AVG.slice();
-    whoKey = "";
-    if (RM) { cur = target; avgShown = null; drawChart(cur); return; }
-    var t0 = performance.now(), dur = 1000;
+  function finishDraw() {
+    if (drawT >= 1) return;
+    drawT = 1;
     cancelAnimationFrame(anim);
+  }
+  function drawIn(to) {
+    cur = to.slice();
+    avgShown = null;
+    whoKey = "";
+    sel = CW.length - 1;
+    scrub = false;
+    if (RM) { drawT = 1; drawChart(cur); return; }
+    cancelAnimationFrame(anim);
+    var t0 = performance.now(), dur = 1500;
     (function step(now) {
-      var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      cur = target.map(function (v) { return v * e; });
-      drawChart(cur, targetAvg.map(function (v) { return v * e; }));
-      if (k < 1) anim = requestAnimationFrame(step);
-      else avgShown = null;
+      drawT = Math.min(1, (now - t0) / dur);
+      drawChart(cur);
+      if (drawT < 1) anim = requestAnimationFrame(step);
+      else {
+        var S = STATS[STAT];
+        $("#chartLive").textContent = "Week " + CW[sel] + ": " + fmt(cur[sel] || 0, S.d) + " " + S.label.toLowerCase();
+      }
     })(t0);
   }
   function pick(i) {
@@ -419,6 +458,7 @@
   }
   function endScrub() { scrub = false; whoKey = ""; pick(CW.length - 1); }
   chart.addEventListener("pointermove", function (e) {
+    finishDraw();
     scrub = true;
     var i = weekFromEvent(e);
     if (i >= 0 && i < CW.length) pick(i);
@@ -426,6 +466,7 @@
   chart.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse" && document.activeElement !== chart) endScrub(); });
   chart.addEventListener("pointerdown", function (e) {
     if (e.pointerType === "mouse") return;
+    finishDraw();
     scrub = true;
     try { chart.setPointerCapture(e.pointerId); } catch (err) {}
     var i = weekFromEvent(e);
@@ -435,6 +476,7 @@
   chart.addEventListener("pointercancel", function () { endScrub(); });
   chart.addEventListener("keydown", function (e) {
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      finishDraw();
       scrub = true;
       pick(sel + (e.key === "ArrowLeft" ? -1 : 1));
       e.preventDefault();
@@ -584,19 +626,20 @@
     opts = opts || {};
     var S = STATS[STAT], sid = CURSID, oldMax = YMAX;
     statScale();
-    if (cur && oldMax !== YMAX && !opts.grow) cur = cur.map(function (v) { return v * YMAX / oldMax; });
+    if (cur && oldMax !== YMAX && !opts.draw) cur = cur.map(function (v) { return v * YMAX / oldMax; });
     $("#chartSub").textContent = "Weekly " + S.sub + ", all " + NAMES[sid] + " alumni, Weeks 1 to " + CW[CW.length - 1];
     $("#hChart").textContent = NAMES[sid] + " " + S.label + " by Week";
     var to = school(sid).ser[STAT].slice();
     if (!chartReady) {
-      cur = to.map(function () { return 0; });
-      drawChart(cur, AVG.map(function () { return 0; }));
-    } else if (opts.grow) grow(to);
+      cur = to.slice();
+      drawT = 0;
+      drawChart(cur);
+    } else if (opts.draw) drawIn(to);
     else morph(to);
     $("#chart").setAttribute("aria-label", "Weekly " + S.label.toLowerCase() + " for " + NAMES[sid] + " alumni. The vertical axis is " + S.label + ". Use the arrow keys to read each week.");
     document.querySelectorAll("#statSeg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-stat") === STAT)); });
   }
-  $("#statSeg").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; STAT = b.getAttribute("data-stat"); drawStat({ grow: true }); });
+  $("#statSeg").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; STAT = b.getAttribute("data-stat"); drawStat({ draw: true }); });
 
   function shareCard() {
     var sid = CURSID, o = school(sid), th = THEME[sid];
@@ -960,11 +1003,11 @@
       if (!ents.some(function (en) { return en.isIntersecting; })) return;
       chartReady = true;
       if (isCompareHash()) return;
-      grow(school(CURSID).ser[STAT].slice());
+      drawIn(school(CURSID).ser[STAT].slice());
     }, { threshold: 0.25 });
     chartIO.observe(chart);
   }
   window.addEventListener("hashchange", applyRoute);
   requestAnimationFrame(function () { requestAnimationFrame(function () { document.documentElement.classList.remove("boot"); }); });
-  window.__render = render; window.__setBg = setBg; window.__share = shareCard; window.__compare = renderCompare; window.__grow = function () { grow(school(CURSID).ser[STAT].slice()); };
+  window.__render = render; window.__setBg = setBg; window.__share = shareCard; window.__compare = renderCompare; window.__draw = function () { drawIn(school(CURSID).ser[STAT].slice()); };
 })();

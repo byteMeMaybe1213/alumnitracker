@@ -240,9 +240,10 @@ html[data-bg="b"] .chart .axis-name { fill: var(--tx); }
 .chart .guide { stroke: color-mix(in oklab, var(--ac) 55%, transparent); stroke-width: 1; stroke-dasharray: 3 4; }
 .chart .pt-halo { fill: color-mix(in oklab, var(--ac) 25%, transparent); }
 .chart .pt { fill: var(--sf); stroke: var(--ac); stroke-width: 3; }
-.bubble { position: absolute; left: 0; top: 0; z-index: 4; transform: translate(-50%, calc(-100% - 22px)); padding: 12px 18px; border-radius: 14px; background: var(--sf-hi); box-shadow: var(--raise-sm), 0 10px 30px -10px color-mix(in oklab, var(--ac) 50%, transparent);
+.bubble { position: absolute; left: 0; top: 0; z-index: 4; transform: translate(-50%, calc(-100% - 22px)) scale(var(--pop, 1)); padding: 12px 18px; border-radius: 14px; background: var(--sf-hi); box-shadow: var(--raise-sm), 0 10px 30px -10px color-mix(in oklab, var(--ac) 50%, transparent);
   text-align: center; white-space: nowrap; pointer-events: none; transition: left .35s var(--ease), top .35s var(--ease); }
-.bubble.is-below { transform: translate(-50%, 16px); }
+.bubble.is-below { transform: translate(-50%, 16px) scale(var(--pop, 1)); }
+.chart.is-drawing .bubble { transition: none; }
 .bubble b { display: block; font: 700 24px/1 var(--f-d); letter-spacing: .01em; font-variant-numeric: tabular-nums; }
 .bubble > span { display: block; margin-top: 3px; font-size: 12px; color: var(--tx2); }
 .bubble.is-scrub { box-sizing: border-box; width: 280px; max-width: calc(100% - 16px); white-space: normal; text-align: left; }
