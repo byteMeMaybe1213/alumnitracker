@@ -6,11 +6,13 @@ Data: nflverse (CC-BY 4.0). Downloads public release files if missing:
   draft_picks.csv, teams_colors_logos.csv, roster_weekly_<season>.csv
 Jersey numbers come from the weekly roster, joined on gsis_id.
 Official school logos and NFL headshot URLs are not written into the public file.
+Salary estimates come from the nflverse contracts release (Over The Cap), joined on
+gsis_id, then otc_id, then name + college + draft year. They are stored in dollars
+on each player (apy, cv, rv) and always presented as estimates in the UI.
 Output: data/data.js  ->  window.DATA = {...}  (embedded so index.html works offline)
 
 Run:  python build_data.py [--season 2026] [--raw ./raw]
 Needs: pandas, pyarrow
-No salary / contract data is used anywhere.
 
 Exits non-zero (and does not replace data/data.js) if a download fails, a file
 is empty or not the expected format, or the finished snapshot looks broken.
@@ -84,6 +86,15 @@ ALIASES = {
 
 def norm(name):
     return ALIASES.get(re.sub(r"\s+", " ", str(name).strip().lower()))
+
+def person_key(name):
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", "", str(name).lower())).strip()
+
+def dollars_from_millions(millions):
+    """Over The Cap figures in the nflverse file are millions of dollars."""
+    if pd.isna(millions):
+        return None
+    return int(round(float(millions) * 1_000_000))
 
 def looks_like_html(blob):
     head = blob.lstrip()[:300].lower()
@@ -159,6 +170,7 @@ def main():
     fetch(f"{BASE}/draft_picks/draft_picks.csv", f"{raw}/draft_picks.csv")
     fetch(f"{BASE}/teams/teams_colors_logos.csv", f"{raw}/teams_colors_logos.csv")
     fetch(f"{BASE}/weekly_rosters/roster_weekly_{a.season}.csv", f"{raw}/roster_weekly_{a.season}.csv")
+    fetch(f"{BASE}/contracts/historical_contracts.parquet", f"{raw}/historical_contracts.parquet")
 
     players = pd.read_csv(f"{raw}/players.csv", low_memory=False)
     stats = pd.read_parquet(f"{raw}/stats_week_{a.season}.parquet")
@@ -279,6 +291,74 @@ def main():
         if p["id"] in jersey:
             p["jn"] = jersey[p["id"]]
 
+    # ---- salary estimates from Over The Cap, via the nflverse contracts release -----------
+    # historical_contracts stores value and apy in millions of dollars.
+    # One current contract per player (the larger APY if two rows are marked active).
+    # The rookie deal is the largest contract signed in that player's draft year.
+    contract_cols = ["player", "is_active", "year_signed", "value", "apy", "otc_id", "gsis_id", "college", "draft_year"]
+    contracts = pd.read_parquet(f"{raw}/historical_contracts.parquet", columns=contract_cols)
+    need_columns(contracts, contract_cols, "historical_contracts.parquet")
+    kept_ids = {p["id"] for p in prow}
+    otc_to = {}
+    name_to = {}
+    for r in players.itertuples(index=False):
+        gid = r.gsis_id
+        if not isinstance(gid, str) or gid not in kept_ids:
+            continue
+        if pd.notna(r.otc_id):
+            otc_to[int(r.otc_id)] = gid
+        if pd.isna(r.draft_year) or not isinstance(r.college_name, str):
+            continue
+        dy = int(r.draft_year)
+        nm = person_key(r.display_name)
+        for part in r.college_name.split(";"):
+            sid = norm(part)
+            if sid:
+                name_to.setdefault((nm, sid, dy), set()).add(gid)
+
+    def resolve_gid(row):
+        g = row.gsis_id
+        if isinstance(g, str) and g in kept_ids:
+            return g
+        if pd.notna(row.otc_id):
+            hit = otc_to.get(int(row.otc_id))
+            if hit:
+                return hit
+        if pd.isna(row.draft_year) or not isinstance(row.college, str):
+            return None
+        cands = name_to.get((person_key(row.player), norm(row.college), int(row.draft_year)))
+        if cands and len(cands) == 1:
+            return next(iter(cands))
+        return None
+
+    active = contracts.loc[contracts.is_active, contract_cols].copy()
+    if active.empty:
+        fail("contracts file has no current (is_active) deals")
+    if not (0.05 <= float(active.apy.median()) <= 10000):
+        fail("contract APY does not look like millions of dollars from Over The Cap")
+    active["gid"] = [resolve_gid(r) for r in active.itertuples(index=False)]
+    active = active[active.gid.notna()].sort_values(["apy", "value"], ascending=False).drop_duplicates("gid")
+    apy_of = {}
+    cv_of = {}
+    for r in active.itertuples(index=False):
+        apy_of[r.gid] = dollars_from_millions(r.apy)
+        cv_of[r.gid] = dollars_from_millions(r.value)
+    draft_year_num = pd.to_numeric(contracts.draft_year, errors="coerce")
+    year_signed_num = pd.to_numeric(contracts.year_signed, errors="coerce")
+    rookie = contracts.loc[draft_year_num.notna() & (year_signed_num == draft_year_num), contract_cols].copy()
+    rookie["gid"] = [resolve_gid(r) for r in rookie.itertuples(index=False)]
+    rookie = rookie[rookie.gid.notna()].sort_values("value", ascending=False).drop_duplicates("gid")
+    rv_of = {r.gid: dollars_from_millions(r.value) for r in rookie.itertuples(index=False)}
+    if len(apy_of) < 100:
+        fail(f"only {len(apy_of)} alumni matched a current contract (expected at least 100)")
+    for p in prow:
+        apy, cv, rv = apy_of.get(p["id"]), cv_of.get(p["id"]), rv_of.get(p["id"])
+        if apy:
+            p["apy"] = apy
+            p["cv"] = cv or 0
+        if rv:
+            p["rv"] = rv
+
     # ---- 5. drafted-from history per school (draft file uses 'Ohio St.' etc., so normalise) --
     draft["sid"] = draft.college.map(norm)
     dh = {}
@@ -300,7 +380,7 @@ def main():
         "title": "Alumni Gridiron (placeholder name)", "season": a.season, "latestWeek": latest_week,
         "weeks": sorted(int(w) for w in st.week.unique()), "gamesByWeek": gpw, "partialWeeks": partial, "defaultWeek": default_week,
         "built": datetime.datetime.now().strftime("%Y-%m-%d %H:%M %Z").strip(),
-        "sources": ["nflverse players.csv", f"nflverse stats_player_week_{a.season}", f"nflverse snap_counts_{a.season}", "nflverse draft_picks.csv", "nflverse teams_colors_logos.csv (team names)", f"nflverse roster_weekly_{a.season} (jersey numbers)"],
+        "sources": ["nflverse players.csv", f"nflverse stats_player_week_{a.season}", f"nflverse snap_counts_{a.season}", "nflverse draft_picks.csv", "nflverse historical_contracts (Over The Cap, estimates)", "nflverse teams_colors_logos.csv (team names)", f"nflverse roster_weekly_{a.season} (jersey numbers)"],
         "positionGroups": POS_GROUP_ORDER, "statFields": STAT_FIELDS,
     }
     schools = []
@@ -378,6 +458,8 @@ def main():
         print(f"  {sid:12s} in league now -> exact {c['exact']:3d} | final {c['final']:3d} | any {c['any']:3d}")
     has = sum(1 for p in prow if p.get("jn"))
     print(f"jersey numbers present: {has} / {len(prow)} ({100 * has / len(prow):.1f}%) among kept players")
+    paid = [p for p in prow if p.get("apy")]
+    print(f"current contracts matched: {len(paid)} / {len(prow)}; rookie deals matched: {sum(1 for p in prow if p.get('rv'))}")
     print(("wrote " if wrote else "kept ") + a.out, os.path.getsize(a.out) // 1024, "KB")
 
 if __name__ == "__main__":
