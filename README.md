@@ -10,7 +10,7 @@ Open that link for the home page. The Ohio State dashboard is:
 
 https://bytememaybe1213.github.io/alumnitracker/app.html#/school/ohio-state
 
-The page is black, with raised cards. Each school uses its own two colors. Helmets and shields are original artwork (no letters, no official logos). A player photo appears only when Wikimedia Commons has a free-licensed headshot. Everyone else gets a jersey-number avatar. There is no fantasy score and no "official logos" link.
+The page sits on a darkened leather football background, with raised cards. Plain black is `?bg=black`. Each school uses its own two colors. Helmets and shields are original artwork (no letters, no official logos). A player photo appears only when Wikimedia Commons has a free-licensed headshot. Everyone else gets a jersey-number avatar. There is no fantasy score and no "official logos" link.
 
 **It updates itself** every Tuesday and Friday at 10:00 AM Eastern Standard Time (11:00 AM when daylight saving time is in effect). That is 3:00 PM UTC. Tuesday is after Monday Night Football stats usually show up. If the new numbers match what is already published, it leaves the site alone.
 

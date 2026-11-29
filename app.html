@@ -1,11 +1,18 @@
 <!doctype html>
-<html lang="en" data-bg="k">
+<html lang="en" data-bg="b">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alumni Gridiron, Ohio State alumni in the NFL</title>
 <meta name="description" content="Weekly NFL stats for alumni of Ohio State, Michigan, Georgia, Alabama, Penn State and Notre Dame.">
 <meta name="theme-color" content="#000000">
+<script>
+/* Leather is the default. ?bg=black (or the older ?bg=k) is the plain black page. */
+(function () {
+  var b = new URLSearchParams(location.search).get("bg");
+  if (b === "black" || b === "k") document.documentElement.setAttribute("data-bg", "k");
+})();
+</script>
 <link rel="stylesheet" href="assets/css/neu.css">
 </head>
 <body>
@@ -13,7 +20,7 @@
 
 <div class="console" id="console">
   <div class="bg" aria-hidden="true">
-    <div class="bg-layer bg-b"></div>
+    <div class="bg-layer bg-b"><img src="assets/img/leather-laces.webp" alt="" width="760" height="640" decoding="async"></div>
     <div class="bg-shade"></div>
   </div>
 
@@ -33,8 +40,8 @@
         <div class="dock" role="group" aria-label="Background">
           <span>Background</span>
           <div class="seg bgseg">
-            <button type="button" data-bg="k" aria-pressed="true">Black</button>
-            <button type="button" data-bg="b" aria-pressed="false">Leather</button>
+            <button type="button" data-bg="k" aria-pressed="false">Black</button>
+            <button type="button" data-bg="b" aria-pressed="true">Leather</button>
           </div>
         </div>
         <div class="dock" role="group" aria-label="Portrait style">
@@ -105,7 +112,7 @@
     </section>
 
     <footer class="foot">
-      <p>Fan-made. Not affiliated with any school, conference, or the NFL. Stats: nflverse (CC-BY 4.0). <a href="methodology.html">How the numbers work</a>. Helmets and shields are original artwork in school colors. Jersey-number avatars use numbers from the 2026 nflverse weekly roster. The leather background is an optional AI-generated image (<code>?bg=b</code>). Player photos are used under the licenses in the credits below.</p>
+      <p>Fan-made. Not affiliated with any school, conference, or the NFL. Stats: nflverse (CC-BY 4.0). <a href="methodology.html">How the numbers work</a>. Helmets and shields are original artwork in school colors. Jersey-number avatars use numbers from the 2026 nflverse weekly roster. The leather football background is the default. Plain black is <code>?bg=black</code>. Player photos are used under the licenses in the credits below.</p>
       <details id="creditBox">
         <summary>Photo credits</summary>
         <ul class="credits" id="credits"></ul>

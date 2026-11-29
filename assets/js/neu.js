@@ -183,7 +183,7 @@
       var slot = document.querySelector(".bg-b");
       if (slot && !slot.querySelector("img")) {
         var im = document.createElement("img");
-        im.src = "assets/img/leather-laces.jpg";
+        im.src = "assets/img/leather-laces.webp";
         im.alt = "";
         im.width = 1280;
         im.height = 720;
@@ -554,7 +554,8 @@
   var shareBtn = $("#shareBtn");
   if (shareBtn) shareBtn.addEventListener("click", shareCard);
   var q = new URLSearchParams(location.search);
-  if (q.get("bg") === "b") setBg("b");
+  var bgq = (q.get("bg") || "").toLowerCase();
+  setBg(bgq === "black" || bgq === "k" ? "k" : "b");
   if (q.get("av") === "avatar") { AV = "avatar"; document.documentElement.setAttribute("data-av", "avatar"); document.querySelectorAll(".avseg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-av") === "avatar")); }); }
   if (!RM) document.documentElement.classList.add("boot");
   render(schoolFromLocation(), true);

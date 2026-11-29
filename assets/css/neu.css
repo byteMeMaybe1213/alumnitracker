@@ -68,6 +68,14 @@ html[data-bg="a"] .bg-a, html[data-bg="b"] .bg-b, html[data-bg="c"] .bg-c { opac
 .bg-shade { position: absolute; inset: 0; background:
   linear-gradient(90deg, var(--slab) 0, transparent 14%, transparent 86%, var(--slab) 100%),
   linear-gradient(180deg, var(--slab) 0, transparent 22%, transparent 78%, var(--slab) 100%); opacity: .7; }
+/* Leather is the default. Darken and vignette the photo so text that sits on it
+   stays AA, while the pebbling and laces still read in the gaps around the cards. */
+html[data-bg="b"] .bg-shade { opacity: 1; background:
+  linear-gradient(rgba(0,0,0,.46), rgba(0,0,0,.46)),
+  radial-gradient(120% 100% at 22% 62%, rgba(0,0,0,0) 0%, rgba(0,0,0,.28) 62%, rgba(0,0,0,.72) 100%); }
+/* Small type that sits on the leather, not on a card, goes to the lightest text color. */
+html[data-bg="b"] .hero-sum,
+html[data-bg="b"] .hero-meta { color: var(--tx); }
 
 /* A: broadcast-angle field, yard lines and numbers on a tilted plane */
 .bg-a { perspective: 900px; perspective-origin: 50% 10%; }
@@ -80,13 +88,11 @@ html[data-bg="a"] .bg-a, html[data-bg="b"] .bg-b, html[data-bg="c"] .bg-c { opac
 .field-plane svg { width: 100%; height: 100%; display: block; animation: drift 70s linear infinite alternate; }
 @keyframes drift { from { transform: translateX(-4%); } to { transform: translateX(4%); } }
 
-/* B: macro leather and laces, shallow depth of field */
-.bg-b img { position: absolute; left: -6%; top: 34%; width: 82%; height: auto; object-fit: cover;
-  opacity: .3; filter: saturate(.55) brightness(.8) contrast(1.05) blur(1.2px);
-  -webkit-mask-image: radial-gradient(70% 80% at 30% 35%, #000 25%, transparent 72%);
-          mask-image: radial-gradient(70% 80% at 30% 35%, #000 25%, transparent 72%);
-  animation: breathe 26s var(--ease) infinite alternate; transform-origin: 30% 30%; }
-.bg-b::after { content: ""; position: absolute; inset: 0; background: radial-gradient(40% 35% at 22% 55%, color-mix(in oklab, var(--ac) 10%, transparent), transparent 70%); }
+/* B: macro leather and laces, shallow depth of field, full bleed behind the cards */
+.bg-b img { position: absolute; left: 0; top: 0; width: 100%; height: 100vh; max-height: 100%; object-fit: cover; object-position: 32% 42%;
+  filter: saturate(.8) brightness(.78) contrast(1.05);
+  animation: breathe 26s var(--ease) infinite alternate; transform-origin: 32% 42%; }
+.bg-b::after { content: ""; position: absolute; inset: 0; background: radial-gradient(40% 35% at 22% 70%, color-mix(in oklab, var(--ac) 8%, transparent), transparent 70%); pointer-events: none; }
 @keyframes breathe { from { transform: scale(1); } to { transform: scale(1.05) translate(-1%, 1%); } }
 
 /* C: chalk playbook */
@@ -211,6 +217,10 @@ h1 { font: 800 76px/.88 var(--f-d); letter-spacing: -.005em; text-transform: upp
 .chart-hd { display: flex; align-items: baseline; gap: 16px; padding-left: 38px; }
 .chart-hd h2 { font: 600 15px/1.2 var(--f-t); }
 .chart-sub { font-size: 13px; color: var(--tx3); }
+/* Chart labels sit on the leather, not on a card. Use the body text color there so they stay AA. */
+html[data-bg="b"] .chart-sub,
+html[data-bg="b"] .chart-key { color: var(--tx); }
+html[data-bg="b"] .chart .axis { fill: var(--tx); }
 .chart { position: relative; height: 330px; margin-top: 8px; border-radius: 0 20px 20px 0; outline-offset: -2px; }
 .chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .chart .grid-v { stroke: var(--line); stroke-width: 1; }
