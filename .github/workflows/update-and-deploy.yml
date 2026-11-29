@@ -1,0 +1,118 @@
+# Rebuilds data/data.js from public nflverse releases, commits it when the
+# numbers actually changed, and publishes the static site with GitHub Pages.
+name: Update data and publish site
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # 15:00 UTC Tuesday and Friday.
+    # That is 10:00 AM Eastern Standard Time and 11:00 AM Eastern Daylight Time,
+    # after Monday Night Football stats usually land.
+    - cron: "0 15 * * 2,5"
+  workflow_dispatch:
+    inputs:
+      season:
+        description: "NFL season year (scheduled runs ignore this and use the current season)"
+        required: false
+        default: "2026"
+        type: string
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: alumnitracker-pages
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      TZ: America/New_York
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Check out the site
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        if: github.event_name != 'push'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install pandas and pyarrow
+        if: github.event_name != 'push'
+        run: pip install pandas pyarrow
+
+      - name: Choose the NFL season
+        if: github.event_name != 'push'
+        id: season
+        env:
+          INPUT_SEASON: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.season || '' }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "${INPUT_SEASON}" ]; then
+            SEASON="$INPUT_SEASON"
+          else
+            year=$(date +%Y)
+            month=$(date +%-m)
+            # The NFL season year is the year it started (September).
+            if [ "$month" -ge 9 ]; then
+              SEASON="$year"
+            else
+              SEASON="$((year - 1))"
+            fi
+          fi
+          case "$SEASON" in
+            20[0-9][0-9]) ;;
+            *)
+              echo "Season must be a four-digit year such as 2026, got: $SEASON" >&2
+              exit 1
+              ;;
+          esac
+          echo "Using NFL season $SEASON"
+          echo "value=$SEASON" >> "$GITHUB_OUTPUT"
+
+      - name: Rebuild data/data.js
+        if: github.event_name != 'push'
+        run: |
+          set -euo pipefail
+          rm -rf raw
+          python build_data.py --season "${{ steps.season.outputs.value }}" --raw "$RUNNER_TEMP/nflverse-raw" --out data/data.js
+
+      - name: Commit data.js when it changed
+        if: github.event_name != 'push'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/data.js
+          if git diff --cached --quiet; then
+            echo "data/data.js unchanged. Not committing."
+          else
+            git commit -m "Update alumni stats from nflverse"
+            git push origin HEAD
+          fi
+
+      - name: Keep the download cache off the site
+        run: rm -rf raw __pycache__
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+          include-hidden-files: true
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

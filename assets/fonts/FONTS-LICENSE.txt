@@ -1,0 +1,5 @@
+Self-hosted fonts (Latin subsets, converted to WOFF2). Both are licensed under the SIL Open Font License 1.1
+(https://openfontlicense.org), which allows bundling and redistribution with software.
+
+Inter  - Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+Barlow Condensed - Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)

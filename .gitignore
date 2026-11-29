@@ -1,0 +1,6 @@
+raw/
+__pycache__/
+*.py[cod]
+*.tmp
+*.partial
+.DS_Store

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alumni Gridiron: how your school's alumni are doing in the NFL (placeholder name)</title>
+<meta name="description" content="Every week: which of your school's alumni played, who scored, who leads, and a fair head-to-head with your rivals. Free, from open NFL data.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="How are your school's alumni doing in the NFL?">
+<meta property="og:description" content="Weekly stats, leaders, draft history and fair per-player school matchups for college alumni in the NFL.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How are your school's alumni doing in the NFL?">
+<meta name="twitter:description" content="Weekly stats, leaders and fair school matchups for college alumni in the NFL.">
+<meta property="og:image" content="assets/og/og-default.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Alumni Gridiron: Ohio State alumni in the NFL, through Week 11">
+<meta name="twitter:image" content="assets/og/og-default.png">
+<!-- When hosted, set og:image and twitter:image to the absolute URL of assets/og/og-default.png -->
+<meta name="theme-color" content="#0b1018">
+<link rel="stylesheet" href="assets/css/landing.css"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="lp-top"><div class="wrap lp-top-in"><a class="lp-brand" href="index.html"><span class="lp-mark" aria-hidden="true">AG</span>Alumni Gridiron <span class="ph">placeholder name</span></a>
+<nav aria-label="Main"><a href="app.html#/school/ohio-state">Dashboard</a><a href="app.html#/compare/ohio-state/alabama">Compare</a><a href="app.html#/leaderboard">Scoreboard</a></nav></div></header>
+<main id="main">
+<section class="lp-hero"><div class="wrap lp-hero-in">
+  <div class="lp-copy">
+    <h1>How are your school's alumni doing in the NFL?</h1>
+    <p class="lead">Every week: who played, who scored, who leads, and a fair head-to-head with your rivals. One page per school, built on free, open NFL data.</p>
+    <div class="cta"><a class="big pri" id="ctaMain" href="app.html#/school/ohio-state">See Ohio State's alumni</a><a class="big sec" href="app.html#/compare/ohio-state/alabama">Ohio State vs Alabama</a></div>
+    <p class="pick-lab" id="pickLab">Or pick your school:</p>
+    <ul class="pick" id="pick" aria-labelledby="pickLab"></ul>
+  </div>
+  <div class="lp-preview"><div class="win"><div class="win-bar" aria-hidden="true"><i></i><i></i><i></i><span>Live preview</span></div>
+    <iframe src="app.html#/school/ohio-state?embed=1" title="Live preview of the Ohio State alumni dashboard" loading="lazy"></iframe></div></div>
+</div></section>
+
+<section class="wrap facts" aria-label="This season at a glance" id="facts"></section>
+
+<section class="wrap aud" aria-labelledby="audT">
+  <h2 id="audT">Built for three kinds of fans</h2>
+  <div class="aud-grid">
+    <article><h3>Fans</h3><p>Settle the argument with numbers that hold up: complete weeks only, counted per player, so a bigger roster does not win by default.</p><a href="app.html#/leaderboard">Open the school scoreboard</a></article>
+    <article><h3>Recruits and families</h3><p>See where a program's players end up: how many are on NFL rosters, how many were first-round picks, and how they are playing this season.</p><a href="app.html#/school/georgia">Try Georgia</a></article>
+    <article><h3>Programs, collectives and alumni clubs</h3><p>Your NFL pipeline in your colors, updated every week, ready to share with recruits, donors and members.</p><a href="#suT">Ask about a branded version</a></article>
+  </div>
+</section>
+
+<section class="wrap signup" aria-labelledby="suT">
+  <div><h2 id="suT">Get the Monday recap</h2><p>One short email after each NFL week: your school's top performers and how they stack up.</p></div>
+  <form id="su" novalidate><label for="suE">Email</label><div class="su-row"><input id="suE" type="email" autocomplete="email" placeholder="you@example.com" required><button type="submit">Notify me</button></div>
+  <p class="su-msg" id="suMsg" role="status" aria-live="polite">Demo only: this mockup does not send or store anything.</p></form>
+</section>
+</main>
+<footer class="wrap lp-foot">
+  <p><b>Data:</b> <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noopener">nflverse</a> (CC-BY 4.0). <a href="app.html#/methodology">How the numbers work</a> &middot; <a href="sidebyside.html">Compare the two themes side by side</a></p>
+  <p>Unofficial fan mockup. "Alumni Gridiron" is a placeholder name. No salary data.</p>
+  <p>Fan-made. Not affiliated with any school, conference, or the NFL. Stats: nflverse (CC-BY 4.0).</p>
+</footer>
+<script src="data/data.js"></script>
+<script>
+(function () {
+  var D = window.DATA, P = D.players, part = D.meta.partialWeeks || [], cw = D.meta.weeks.filter(function (w) { return part.indexOf(w) < 0; }), last = cw[cw.length - 1];
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  /* same definitions as the app: final-school rule, alumni in the league now, complete weeks only */
+  var rows = D.schools.map(function (s) {
+    var live = P.filter(function (p) { return p.lg && ((p.m[s.id] || 0) & 2); }), ppr = 0, ip = D.meta.statFields.indexOf("ppr");
+    live.forEach(function (p) { (D.stats[p.id] || []).forEach(function (r) { if (cw.indexOf(r[0]) > -1) ppr += r[ip]; }); });
+    return { s: s, n: live.length, per: live.length ? ppr / live.length : 0 };
+  });
+  document.getElementById("pick").innerHTML = rows.map(function (r) {
+    return '<li><a href="app.html#/school/' + r.s.id + '"><span class="dot" style="background:' + r.s.primary + ';box-shadow:inset 0 0 0 2px ' + r.s.secondary + '"></span>' + esc(r.s.name) + '<span class="cnt">' + r.n + ' in the NFL</span></a></li>';
+  }).join("");
+  var total = rows.reduce(function (a, r) { return a + r.n; }, 0), best = rows.slice().sort(function (a, b) { return b.per - a.per; })[0];
+  document.getElementById("facts").innerHTML =
+    '<div><b>' + total + '</b><span>alumni of six schools on NFL rosters this season</span></div>' +
+    '<div><b>Week ' + last + '</b><span>latest complete week' + (part.length ? ' (Week ' + part.join(", ") + ' in progress)' : '') + '</span></div>' +
+    '<div><b>' + esc(best.s.name) + '</b><span>most fantasy points per player so far, ' + best.per.toFixed(1) + ' each</span></div>' +
+    '<div><b>Free data</b><span>nflverse open data, updated weekly</span></div>';
+  var f = document.getElementById("su"), m = document.getElementById("suMsg"), e = document.getElementById("suE");
+  f.addEventListener("submit", function (ev) { ev.preventDefault();
+    if (!e.value || !e.checkValidity()) { m.textContent = "Please enter a valid email address."; e.setAttribute("aria-invalid", "true"); e.focus(); return; }
+    e.removeAttribute("aria-invalid"); m.textContent = "Thanks! This is a mockup, so nothing was sent or saved."; f.reset(); });
+})();
+</script></body></html>

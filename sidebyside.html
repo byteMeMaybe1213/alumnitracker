@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Side by side - Alumni Gridiron (placeholder name)</title>
+<link rel="stylesheet" href="assets/css/landing.css"></head>
+<body>
+<div class="sbs-top">
+  <a href="index.html">&larr; Home</a>
+  <label>View<select id="v"><option value="school">School dashboard</option><option value="compare">Compare</option><option value="leaderboard">Leaderboard</option><option value="methodology">Methodology</option></select></label>
+  <label id="lS">School<select id="s"></select></label>
+  <label id="lB" hidden>School B (A = school at left)<select id="b"></select></label>
+  <label>Counting rule<select id="r"><option value="final">Final school</option><option value="any">Any school</option><option value="exact">Exact match</option></select></label>
+  <label>Imagery<select id="logos"><option value="mono" selected>Monogram</option><option value="official">Official</option></select></label>
+  <span style="color:#aab4c4;font-size:.8rem;align-self:center">Sunday Night is on the left (the default). Both panes follow these controls.</span>
+</div>
+<div class="sbs">
+  <div class="pane dk"><h3>Default &middot; Sunday Night</h3><iframe id="fb" title="Theme B: Sunday Night (default)"></iframe></div>
+  <div class="pane"><h3>Also available &middot; School colors</h3><iframe id="fa" title="Theme A: School colors"></iframe></div>
+</div>
+<script src="data/data.js"></script>
+<script>
+(function(){
+var sel=document.getElementById("s"),selB=document.getElementById("b"),v=document.getElementById("v"),r=document.getElementById("r"),lg=document.getElementById("logos");
+DATA.schools.forEach(function(s){sel.add(new Option(s.name,s.id));selB.add(new Option(s.name,s.id))});
+selB.value="alabama";
+function url(theme){var view=v.value,path="/"+view;
+ if(view==="school")path+="/"+sel.value; if(view==="compare")path+="/"+sel.value+"/"+(selB.value===sel.value?(sel.value==="alabama"?"ohio-state":"alabama"):selB.value);
+ return "app.html#"+path+"?theme="+theme+"&rule="+r.value+"&logos="+lg.value+"&embed=1";}
+function go(){document.getElementById("lB").hidden=v.value!=="compare";document.getElementById("lS").firstChild.textContent=v.value==="compare"?"School A":"School";
+ document.getElementById("lS").style.display=(v.value==="leaderboard"||v.value==="methodology")?"none":"";
+ document.getElementById("fb").src=url("dark");document.getElementById("fa").src=url("school");}
+[v,sel,selB,r,lg].forEach(function(e){e.onchange=go});
+var q=location.hash.replace("#","").split("&");q.forEach(function(kv){var a=kv.split("=");if(a[0]==="view")v.value=a[1];if(a[0]==="school")sel.value=a[1];});
+go();
+})();
+</script></body></html>
