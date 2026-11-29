@@ -28,6 +28,19 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function ic(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + (window.ICONS[n] || "") + "</svg>"; }
   function fmt(n, d) { return Number(n).toLocaleString("en-US", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+  var PAY_NOTE = "Approximate. Source: Over The Cap via nflverse. Not official payroll.";
+  function moneyShort(dollars) {
+    var n = Math.abs(Number(dollars) || 0), div = 1, unit = "";
+    if (n >= 1e9) { div = 1e9; unit = "B"; }
+    else if (n >= 1e6) { div = 1e6; unit = "M"; }
+    else if (n >= 1e3) { div = 1e3; unit = "K"; }
+    var q = n / div, digits = q >= 100 || div === 1 ? 0 : 1;
+    return (dollars < 0 ? "-" : "") + "$" + q.toFixed(digits).replace(/\.0$/, "") + unit;
+  }
+  function moneyEst(dollars, perYear) {
+    if (dollars == null || isNaN(dollars)) return "n/a";
+    return "Est. ~" + moneyShort(dollars) + (perYear ? "/yr" : "");
+  }
 
   /* ---------- data ---------- */
   var ST = {};
@@ -48,8 +61,11 @@
     var o = { sid: sid, live: live, n: live.length, act: 0, played: 0, gp: 0, pos: {}, wk11: [],
       t: { pyd: 0, ryd: 0, recyd: 0, ptd: 0, rtd: 0, rectd: 0, dtd: 0, tk: 0, tfl: 0, sk: 0, dint: 0, pd: 0 }, ser: {} };
     Object.keys(STATS).forEach(function (k) { o.ser[k] = CW.map(function () { return 0; }); });
+    o.apy = 0; o.cval = 0; o.rval = 0;
     live.forEach(function (p) {
       if (p.st === "Active") o.act++;
+      if (p.apy) { o.apy += p.apy; o.cval += p.cv || 0; }
+      if (p.rv) o.rval += p.rv;
       o.pos[p.pg] = (o.pos[p.pg] || 0) + 1;
       (ST[p.id] || []).forEach(function (r) {
         if (r.w === WEEK) { o.played++; o.wk11.push({ p: p, r: r }); }
@@ -113,6 +129,7 @@
 
   /* ---------- static chrome ---------- */
   // two extra Lucide icons (ISC), same stroke set as icons.js
+  window.ICONS.banknote = '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>';
   window.ICONS.send = '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>';
   window.ICONS.footprints = '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/>';
   document.querySelectorAll("[data-ic]").forEach(function (el) { el.innerHTML = ic(el.getAttribute("data-ic")); });
@@ -525,9 +542,32 @@
       ["shield", "Tackles", "tk", T.tk, T.tfl + " for loss", function (s) { return s.t.tk; }],
       ["zap", "Sacks / INTs", "sk", null, T.pd + " passes defended", function (s) { return s.t.sk + s.t.dint; }]
     ];
-    if (first) k.innerHTML = KP.map(function (x) {
+    var earners = o.live.filter(function (p) { return p.apy; }).sort(function (a, b) { return b.apy - a.apy; }).slice(0, 3);
+    var earnHtml = earners.length ? earners.map(function (p) {
+      return "<li>" + portrait(p, sid, "tip") + '<div><div class="nm">' + esc(name(p)) + '</div><div class="sub">' + esc(p.pos) + " \u00B7 " + esc(p.tm) + '</div></div><span class="pv">' + moneyEst(p.apy, true) + "</span></li>";
+    }).join("") : '<li><div class="sub">No current contract on file.</div></li>';
+    if (first) k.innerHTML = '<div class="card kpi kpi-pay"><div class="card-in"><h2>' + ic("banknote") + 'Est. earnings / yr</h2><p class="v" data-k="apy"></p><p class="s" data-s="apy"></p><p class="note">' + PAY_NOTE + '</p><button type="button" class="earn-toggle" aria-expanded="false" aria-controls="earnList">Top earners</button><ol class="earners" id="earnList">' + earnHtml + "</ol></div></div>" + KP.map(function (x) {
       return '<div class="card kpi"><div class="card-in"><h2>' + ic(x[0]) + x[1] + '</h2><p class="v" data-k="' + x[2] + '">0</p><p class="s" data-s="' + x[2] + '"></p></div></div>';
     }).join("");
+    else {
+      var list = k.querySelector(".earners");
+      if (list) list.innerHTML = earnHtml;
+    }
+    if (!k._earn) {
+      k._earn = true;
+      k.addEventListener("click", function (e) {
+        var b = e.target.closest(".earn-toggle");
+        if (!b) return;
+        var card = b.closest(".kpi-pay");
+        var open = !card.classList.contains("is-open");
+        card.classList.toggle("is-open", open);
+        b.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    }
+    var payEl = k.querySelector('[data-k="apy"]');
+    if (payEl) payEl.textContent = moneyEst(o.apy, true);
+    var paySub = k.querySelector('[data-s="apy"]');
+    if (paySub) paySub.innerHTML = "<em>#" + rank(sid, function (s) { return s.apy; }) + "</em> of " + ORDER.length + " \u00B7 current contracts";
     KP.forEach(function (x) {
       var v = k.querySelector('[data-k="' + x[2] + '"]');
       if (x[3] === null) v.innerHTML = fmt(T.sk, T.sk % 1 ? 1 : 0) + ' <span>/</span> ' + T.dint; else countUp(v, x[3]);
@@ -743,9 +783,12 @@
     r1: { label: "1st-round picks", group: "Draft", higher: true, scale: true, unit: "", digits: 0, pd: 2, player: "r1", take: function (o) { return o.draft.r1; } },
     r1pos: { label: "1st-rounders by position", group: "Draft", higher: true, kind: "r1pos" },
     last5: { label: "Picks, last 5 drafts", group: "Draft", higher: true, scale: true, unit: "picks", digits: 0, pd: 2, take: function (o) { return o.draft.last5; } },
-    pb: { label: "Pro Bowls", group: "Draft", higher: true, scale: true, unit: "", digits: 0, pd: 2, player: "pb", take: function (o) { return o.draft.pb; } }
+    pb: { label: "Pro Bowls", group: "Draft", higher: true, scale: true, unit: "", digits: 0, pd: 2, player: "pb", take: function (o) { return o.draft.pb; } },
+    apy: { label: "Est. earnings/yr", group: "Pay", higher: true, scale: true, money: true, perYear: true, player: "apy", take: function (o) { return o.apy; } },
+    cv: { label: "Est. contract value", group: "Pay", higher: true, scale: true, money: true, player: "cv", take: function (o) { return o.cval; } },
+    rv: { label: "Est. rookie contract value", group: "Pay", higher: true, scale: true, money: true, player: "rv", take: function (o) { return o.rval; } }
   };
-  var CMP_ORDER = ["yds", "td", "tk", "sk", "int", "n", "act", "played", "pos", "picks", "round", "pick", "r1", "r1pos", "last5", "pb"];
+  var CMP_ORDER = ["yds", "td", "tk", "sk", "int", "n", "act", "played", "pos", "picks", "round", "pick", "r1", "r1pos", "last5", "pb", "apy", "cv", "rv"];
   var CMP = { schools: ["ohio-state", "michigan", "georgia"], stats: ["yds", "td", "tk", "sk"], mode: "total" };
 
   function playerPack(sid) {
@@ -771,7 +814,7 @@
       pb: o.live.reduce(function (a, p) { return a + (p.pb || 0); }, 0)
     };
     o.pack = o.live.map(function (p) {
-      var t = { yds: 0, td: 0, tk: 0, sk: 0, int: 0, pb: p.pb || 0, r1: p.dr === 1 ? 1 : 0, dk: p.dk || 999 };
+      var t = { yds: 0, td: 0, tk: 0, sk: 0, int: 0, pb: p.pb || 0, r1: p.dr === 1 ? 1 : 0, dk: p.dk || 999, apy: p.apy || 0, cv: p.cv || 0, rv: p.rv || 0 };
       (ST[p.id] || []).forEach(function (r) {
         if (CW.indexOf(r.w) < 0) return;
         t.yds += r.pyd + r.ryd + r.recyd;
@@ -796,6 +839,11 @@
     if (def.pair) {
       if (per) return (o.n ? Math.round(raw / o.n * 1000) / 10 : 0) + "%";
       return raw + " of " + o.n;
+    }
+    if (def.money) {
+      var mv = cmpValue(def, o, per);
+      if (mv == null) return "n/a";
+      return moneyEst(mv, !per && def.perYear) + (per ? " / player" : "");
     }
     var v = cmpValue(def, o, per);
     var d = per && def.scale ? def.pd : def.digits;
@@ -875,7 +923,7 @@
         var stars = topThree(o, def.player);
         top = '<div class="compare-top"><h3>Top 3 by ' + esc(def.label.toLowerCase()) + "</h3><ol>" +
           (stars.length ? stars.map(function (row) {
-            var show = def.player === "r1" ? "Round " + row.p.dr + ", pick " + (row.p.dk || "?") : fmt(row.t[def.player], def.player === "sk" ? 1 : 0);
+            var show = def.money ? moneyEst(row.t[def.player], def.perYear) : (def.player === "r1" ? "Round " + row.p.dr + ", pick " + (row.p.dk || "?") : fmt(row.t[def.player], def.player === "sk" ? 1 : 0));
             return "<li>" + portrait(row.p, sid, "tip") + '<div><div class="nm">' + esc(name(row.p)) + '</div><div class="sub">' + esc(row.p.pos) + " \u00B7 " + esc(row.p.tm) + '</div></div><span class="pv">' + esc(show) + "</span></li>";
           }).join("") : "<li><div class=\"sub\">No alumni with this stat.</div></li>") +
           "</ol></div>";
@@ -912,6 +960,7 @@
       '<button type="button" data-mode="total" aria-pressed="' + (CMP.mode === "total") + '">Totals</button>' +
       '<button type="button" data-mode="per" aria-pressed="' + (CMP.mode === "per") + '">Per player</button></div>' +
       '<div class="compare-chips" role="group" aria-label="Stats to show">' + chipHtml + "</div></div>" +
+      (CMP.stats.some(function (k) { return CMP_DEFS[k].money; }) ? '<p class="compare-note">' + PAY_NOTE + "</p>" : "") +
       '<div class="compare-row">' + cards + "</div>";
     ["pos", "r1pos"].forEach(function (key) {
       Object.keys(POSN).forEach(function (g) {

@@ -218,6 +218,19 @@ h1 { font: 800 76px/.88 var(--f-d); letter-spacing: -.005em; text-transform: upp
 .kpi .v span { color: var(--tx3); font-weight: 500; }
 .kpi .s { margin-top: 6px; font-size: 12.5px; color: var(--tx3); line-height: 1.35; }
 .kpi .s em { font-style: normal; color: var(--ac-tx); font-weight: 600; }
+.kpi-pay { grid-column: 1 / -1; position: relative; z-index: 1; }
+.kpi-pay:hover, .kpi-pay:focus-within, .kpi-pay.is-open { z-index: 5; }
+.kpi-pay .v { font-size: 32px; }
+.kpi-pay .note { margin-top: 6px; font-size: 11.5px; line-height: 1.35; color: var(--tx3); }
+.earn-toggle { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--ac-tx); font: 600 12.5px/1 var(--f-t); cursor: pointer; }
+.earn-toggle:focus-visible { outline: 2px solid var(--ac-tx); outline-offset: 3px; }
+.kpi-pay .earners { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 8px); margin: 0; padding: 12px; list-style: none; border-radius: 16px; background: var(--sf); box-shadow: var(--raise-sm), 0 16px 40px rgba(0, 0, 0, .45); }
+.kpi-pay:hover .earners, .kpi-pay:focus-within .earners, .kpi-pay.is-open .earners { display: grid; gap: 8px; }
+.kpi-pay .earners li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.kpi-pay .earners .nm { font-weight: 600; font-size: 14px; }
+.kpi-pay .earners .sub { font-size: 12px; color: var(--tx3); }
+.kpi-pay .earners .pv { font: 700 14px/1.1 var(--f-d); color: var(--tx); }
+.kpi-pay .earners .port { width: 36px; height: 36px; font-size: 36px; }
 
 /* ---------- area chart (open, bleeds to the rail like the reference) ---------- */
 .chartbox { grid-column: 1 / span 8; margin-left: -38px; margin-top: 6px; }
@@ -333,6 +346,7 @@ html[data-bg="b"] .chart .axis-name { fill: var(--tx); }
   .ring { width: 150px; height: 150px; } .ring .knob { inset: 40px; }
   .gauge-body { gap: 18px; }
   .kpi .v { font-size: 38px; }
+  .kpi-pay .v { font-size: 30px; }
   .chartbox { margin-left: 0; } .chart-hd { padding-left: 0; flex-direction: column; gap: 4px; } .chart { height: 250px; }
   .panel .card-in { padding: 22px 18px; }
   .lead .imp b { font-size: 32px; }
@@ -510,6 +524,7 @@ html[data-bg="b"] .chart .axis-name { fill: var(--tx); }
   .lead { grid-template-columns: 44px 60px minmax(0, 1fr); gap: 8px; }
   .lead .imp b { font-size: 28px; }
   .kpi .v { font-size: 30px; }
+  .kpi-pay .v { font-size: 26px; }
   .school-marquee button { font-size: 13px; height: 40px; }
 }
 
@@ -521,6 +536,7 @@ body[data-view="compare"] .compare-jump { display: none !important; }
 .compare { display: none; margin-top: 4px; }
 body[data-view="compare"] .compare { display: block; }
 .compare-intro { max-width: 68ch; margin: 8px 0 18px; color: var(--tx2); font-size: 15px; line-height: 1.5; }
+.compare-note { margin: -6px 0 16px; max-width: 68ch; font-size: 12.5px; line-height: 1.4; color: var(--tx3); }
 .compare h1 { font-size: 56px; }
 .compare-bar { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin-bottom: 18px; }
 .compare-chips { display: flex; flex-wrap: wrap; gap: 6px; }
