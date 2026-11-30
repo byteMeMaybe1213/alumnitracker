@@ -145,6 +145,9 @@ def fetch(url, dest):
             os.remove(tmp)
 
 POS_GROUP_ORDER = ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB", "SPEC"]
+# A sack on this site is a defensive sack. Quarterback sacks taken live in
+# sacks_suffered and are never written into the sack field.
+DEFENSE_GROUPS = {"DL", "LB", "DB"}
 STAT_FIELDS = ["w", "tm", "opp", "cmp", "att", "pyd", "ptd", "int", "car", "ryd", "rtd", "rec", "tgt", "recyd",
                "rectd", "fp", "ppr", "tks", "tka", "tfl", "sk", "dint", "pd", "ff", "dtd", "fgm", "fga", "xpm", "xpa", "stt", "imp",
                "osn", "dsn", "ssn"]  # snaps: offense, defense, special teams (nflverse snap_counts, PFR-sourced)
@@ -250,12 +253,23 @@ def main():
     st = stats[stats.player_id.isin(players.gsis_id) & (stats.season == a.season)].copy()
     num = st.select_dtypes('number').columns
     st[num] = st[num].fillna(0)
+    pg_of = {p["id"]: p.get("pg") for p in prow}
+    sacks_kept = 0.0
+    sacks_dropped = 0.0
     rows = {}
     for r in st.itertuples(index=False):
+        raw_sk = float(r.def_sacks or 0)
+        if pg_of.get(r.player_id) in DEFENSE_GROUPS:
+            sk = raw_sk
+            sacks_kept += raw_sk
+        else:
+            # def_sacks on a quarterback or other non-defender is not a defensive sack.
+            sk = 0.0
+            sacks_dropped += raw_sk
         row = [int(r.week), r.team, r.opponent_team, int(r.completions), int(r.attempts), int(r.passing_yards), int(r.passing_tds),
                int(r.passing_interceptions), int(r.carries), int(r.rushing_yards), int(r.rushing_tds), int(r.receptions), int(r.targets),
                int(r.receiving_yards), int(r.receiving_tds), round(float(r.fantasy_points), 2), round(float(r.fantasy_points_ppr), 2),
-               int(r.def_tackles_solo), int(r.def_tackle_assists), int(r.def_tackles_for_loss), float(r.def_sacks), int(r.def_interceptions),
+               int(r.def_tackles_solo), int(r.def_tackle_assists), int(r.def_tackles_for_loss), sk, int(r.def_interceptions),
                int(r.def_pass_defended), int(r.def_fumbles_forced), int(r.def_tds + r.fumble_recovery_tds), int(r.fg_made), int(r.fg_att),
                int(r.pat_made), int(r.pat_att), int(r.special_teams_tds), round(impact(r), 2)]
         sn = snapk.pop((r.player_id, int(r.week)), None)
@@ -460,6 +474,7 @@ def main():
     print(f"jersey numbers present: {has} / {len(prow)} ({100 * has / len(prow):.1f}%) among kept players")
     paid = [p for p in prow if p.get("apy")]
     print(f"current contracts matched: {len(paid)} / {len(prow)}; rookie deals matched: {sum(1 for p in prow if p.get('rv'))}")
+    print(f"defensive sacks counted: {sacks_kept:g}; sacks on non-defenders dropped: {sacks_dropped:g}")
     print(("wrote " if wrote else "kept ") + a.out, os.path.getsize(a.out) // 1024, "KB")
 
 if __name__ == "__main__":

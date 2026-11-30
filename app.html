@@ -102,8 +102,13 @@
     <section class="card roster" aria-labelledby="hRoster">
       <div class="card-in">
         <h2 id="hRoster">Ohio State Alumni on NFL Rosters</h2>
-        <p class="roster-sum" id="rosterSum"></p>
+        <div class="roster-tools">
+          <div class="roster-chips" id="rosterChips" role="group" aria-label="Filter by position"></div>
+          <label class="roster-search">Search <input type="search" id="rosterQ" placeholder="Name" autocomplete="off"></label>
+        </div>
+        <p class="roster-key" id="rosterKey"></p>
         <div class="roster-grid" id="roster"></div>
+        <div class="roster-more" id="rosterMoreWrap" hidden><button type="button" id="rosterMore">Show more</button></div>
       </div>
     </section>
 
@@ -111,6 +116,7 @@
       <p>Fan-made. Not affiliated with any school, conference, or the NFL. Stats: nflverse (CC-BY 4.0). <a href="methodology.html">How the numbers work</a>. Helmets and shields are original artwork in school colors. Jersey-number avatars use numbers from the 2026 nflverse weekly roster. The leather football background is the default. Plain black is <code>?bg=black</code>. Player photos are used under the licenses in the credits below.</p>
       <details id="creditBox">
         <summary>Photo credits</summary>
+        <p class="credit-note">Portraits are Wikimedia Commons files under CC BY, CC BY-SA, CC0, or public domain. The author and license for each photo are listed here. Everyone else has a jersey-number avatar. A missing photo means no usable free-licensed headshot was found, not that the number was guessed.</p>
         <ul class="credits" id="credits"></ul>
       </details>
     </footer>

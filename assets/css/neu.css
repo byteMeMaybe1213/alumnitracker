@@ -413,8 +413,19 @@ html[data-bg="b"] .chart .axis-name { fill: var(--tx); }
   margin-top: 30px;
 }
 .roster .card-in { padding: 24px 28px 22px; }
-.roster h2 { font: 600 13px/1 var(--f-t); letter-spacing: .08em; text-transform: uppercase; color: var(--tx2); margin-bottom: 6px; }
-.roster .roster-sum { font-size: 13px; color: var(--tx3); margin-bottom: 16px; max-width: 90ch; }
+.roster h2 { font: 600 13px/1 var(--f-t); letter-spacing: .08em; text-transform: uppercase; color: var(--tx2); margin-bottom: 12px; }
+.roster-tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 10px; }
+.roster-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.roster-chips button { height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--well); color: var(--tx2); box-shadow: var(--press); font: 500 13px/1 var(--f-t); cursor: pointer; }
+.roster-chips button[aria-pressed="true"] { color: var(--tx); background: var(--sf-hi); box-shadow: var(--raise-sm), 0 0 0 1px color-mix(in oklab, var(--ac2) 50%, transparent); }
+.roster-chips button:focus-visible, .roster-more button:focus-visible, .roster-search input:focus-visible { outline: 2px solid var(--ac-tx); outline-offset: 2px; }
+.roster-search { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; color: var(--tx3); }
+.roster-search input { height: 36px; width: 168px; border: 0; border-radius: 12px; background: var(--well); color: var(--tx); box-shadow: var(--press); padding: 0 12px; font: 500 14px/1 var(--f-t); }
+.roster-key { margin: 0 0 12px; font-size: 13px; color: var(--tx3); }
+.roster-more { display: flex; justify-content: center; margin-top: 16px; }
+.roster-more[hidden] { display: none; }
+.roster-more button { height: 40px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--sf); color: var(--tx); font: 600 14px/1 var(--f-t); box-shadow: var(--raise-sm); cursor: pointer; }
+.roster .rv { font: 700 16px/1 var(--f-d); color: var(--ac-tx); }
 .roster-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px 14px;
 }
@@ -444,11 +455,15 @@ html[data-bg="b"] .chart .axis-name { fill: var(--tx); }
 .credits a { color: var(--tx2); text-underline-offset: 2px; }
 .credits a:hover { color: var(--ac-tx); }
 .credits b { color: var(--tx2); font-weight: 600; }
+.credit-note { margin: 8px 0 12px; max-width: 78ch; font-size: 13px; line-height: 1.45; color: var(--tx3); }
 
 @media (max-width: 760px) {
   .ranks li { grid-template-columns: 54px 40px minmax(0,1fr) auto; }
   .lead .port-lg { width: 72px; height: 72px; }
   .credits { columns: 1; }
+  .roster-tools { flex-direction: column; align-items: stretch; }
+  .roster-search { margin-left: 0; }
+  .roster-search input { flex: 1; width: auto; min-width: 0; }
 }
 
 .foot > p a { color: var(--tx2); text-underline-offset: 2px; }

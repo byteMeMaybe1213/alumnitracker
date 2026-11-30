@@ -43,16 +43,26 @@
   }
 
   /* ---------- data ---------- */
+  var DEF_PG = { DL: 1, LB: 1, DB: 1 };
+  var PG = {};
+  D.players.forEach(function (p) { PG[p.id] = p.pg; });
   var ST = {};
   Object.keys(D.stats).forEach(function (id) {
-    ST[id] = D.stats[id].map(function (r) { var o = {}; F.forEach(function (f, i) { o[f] = r[i]; }); o.tk = o.tks + o.tka; return o; });
+    var defender = !!DEF_PG[PG[id]];
+    ST[id] = D.stats[id].map(function (r) {
+      var o = {};
+      F.forEach(function (f, i) { o[f] = r[i]; });
+      o.tk = o.tks + o.tka;
+      if (!defender) o.sk = 0;
+      return o;
+    });
   });
   var cache = {};
   var STATS = {   // chart stats: weekly value from one stat row
     yds: { label: "Yards", unit: "yds", d: 0, f: function (r) { return r.pyd + r.ryd + r.recyd; }, sub: "passing + rushing + receiving yards" },
     td:  { label: "TDs", unit: "TD", d: 0, f: function (r) { return r.ptd + r.rtd + r.rectd + r.dtd; }, sub: "passing, rushing, receiving and defensive touchdowns" },
     tk:  { label: "Tackles", unit: "tkl", d: 0, f: function (r) { return r.tk; }, sub: "solo + assisted tackles" },
-    sk:  { label: "Sacks", unit: "sk", d: 1, f: function (r) { return r.sk; }, sub: "sacks" }
+    sk:  { label: "Sacks", unit: "sk", d: 1, f: function (r) { return r.sk; }, sub: "defensive sacks" }
   };
   var STAT = "yds";
   function school(sid) {                                  // counting rule: final school; alumni in the league now
@@ -620,27 +630,93 @@
       pe.querySelector('[data-c="' + g + '"]').textContent = o.pos[g] || 0;
     });
     if (!first && document.documentElement.getAttribute("data-bg") === "c") replayRoutes();
-    renderRoster(sid, o, t);
+    renderRoster(sid, o);
     if (first) renderCredits();
     bindCards();
   }
-  function renderRoster(sid, o) {
-    var el = $("#roster"), sum = $("#rosterSum");
-    var list = o.live.slice().sort(function (a, b) {
-      var ap = hasPhoto(a) ? 0 : 1, bp = hasPhoto(b) ? 0 : 1;
-      return ap - bp || name(a).localeCompare(name(b));
+  var ROSTER_PAGE = 10;
+  var rosterState = { sid: "", stat: "", pos: "ALL", q: "", shown: ROSTER_PAGE };
+  var rosterBound = false;
+  function seasonOf(p, key) {
+    var n = 0;
+    (ST[p.id] || []).forEach(function (r) {
+      if (CW.indexOf(r.w) < 0) return;
+      if (key === "yds") n += r.pyd + r.ryd + r.recyd;
+      else if (key === "td") n += r.ptd + r.rtd + r.rectd + r.dtd;
+      else if (key === "tk") n += r.tk;
+      else n += r.sk || 0;
     });
-    var photos = list.filter(hasPhoto).length;
-    var note = photos + " Wikimedia Commons portraits (CC BY, CC BY-SA, CC0 or public domain) and " + (list.length - photos) + " jersey-number avatars. A missing photo means no usable free-licensed headshot was found, not that the number was guessed.";
-    sum.textContent = note;
-    el.innerHTML = list.map(function (p) {
+    return n;
+  }
+  function rosterMetric() {
+    if (STAT === "td") return { name: "touchdowns", say: function (n) { return fmt(n) + " TD"; } };
+    if (STAT === "tk") return { name: "tackles", say: function (n) { return fmt(n) + " tkl"; } };
+    if (STAT === "sk") return { name: "defensive sacks", say: function (n) { return fmt(n, n % 1 ? 1 : 0) + " sk"; } };
+    return { name: "yards", say: function (n) { return fmt(n) + " yds"; } };
+  }
+  function bindRoster() {
+    if (rosterBound) return;
+    rosterBound = true;
+    $("#rosterChips").addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) return;
+      rosterState.pos = b.getAttribute("data-pos");
+      rosterState.shown = ROSTER_PAGE;
+      renderRoster(CURSID, school(CURSID));
+    });
+    $("#rosterQ").addEventListener("input", function () {
+      rosterState.q = this.value;
+      rosterState.shown = ROSTER_PAGE;
+      renderRoster(CURSID, school(CURSID));
+    });
+    $("#rosterMore").addEventListener("click", function () {
+      rosterState.shown += ROSTER_PAGE;
+      renderRoster(CURSID, school(CURSID));
+    });
+  }
+  function renderRoster(sid, o) {
+    bindRoster();
+    if (rosterState.sid !== sid) {
+      rosterState.sid = sid;
+      rosterState.pos = "ALL";
+      rosterState.q = "";
+      rosterState.shown = ROSTER_PAGE;
+      var field = $("#rosterQ");
+      if (field) field.value = "";
+    }
+    if (rosterState.stat !== STAT) {
+      rosterState.stat = STAT;
+      rosterState.shown = ROSTER_PAGE;
+    }
+    var chips = $("#rosterChips");
+    chips.innerHTML = '<button type="button" data-pos="ALL" aria-pressed="' + (rosterState.pos === "ALL") + '">All</button>' +
+      Object.keys(POSN).filter(function (g) { return o.pos[g]; }).map(function (g) {
+        return '<button type="button" data-pos="' + g + '" aria-pressed="' + (rosterState.pos === g) + '">' + POSN[g] + "</button>";
+      }).join("");
+    var q = rosterState.q.trim().toLowerCase();
+    var list = o.live.filter(function (p) {
+      if (rosterState.pos !== "ALL" && p.pg !== rosterState.pos) return false;
+      if (q && name(p).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    list.sort(function (a, b) { return seasonOf(b, STAT) - seasonOf(a, STAT) || name(a).localeCompare(name(b)); });
+    var shown = list.slice(0, rosterState.shown);
+    var met = rosterMetric();
+    var key = $("#rosterKey");
+    if (!list.length) key.textContent = "No alumni match that filter.";
+    else if (shown.length < list.length) key.textContent = "Highest " + met.name + " first. Showing " + shown.length + " of " + list.length + ".";
+    else key.textContent = "Showing all " + list.length + ", highest " + met.name + " first.";
+    $("#roster").innerHTML = shown.map(function (p) {
       var rec = (window.PORTRAITS || {})[p.id], parts = nameParts(name(p));
       return '<div class="rp">' + portrait(p, sid, "roster") +
         '<div class="rn"><span class="fn">' + esc(parts[0]) + '</span><span class="ln">' + esc(parts[1]) + "</span></div>" +
         '<div class="rs">' + esc(p.pos) + " · " + esc(p.tm) + "</div>" +
+        '<div class="rv">' + met.say(seasonOf(p, STAT)) + "</div>" +
         ((rec && rec.file) ? "" : '<div class="fallback-flag">' + (jerseyOf(p) != null ? "No. " + esc(jerseyOf(p)) : "Avatar") + "</div>") +
         "</div>";
     }).join("");
+    var more = $("#rosterMoreWrap");
+    more.hidden = shown.length >= list.length;
   }
   function nameParts(n) {
     var parts = String(n).split(/\s+/);
@@ -679,7 +755,7 @@
     $("#chart").setAttribute("aria-label", "Weekly " + S.label.toLowerCase() + " for " + NAMES[sid] + " alumni. The vertical axis is " + S.label + ". Use the arrow keys to read each week.");
     document.querySelectorAll("#statSeg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-stat") === STAT)); });
   }
-  $("#statSeg").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; STAT = b.getAttribute("data-stat"); drawStat({ draw: true }); });
+  $("#statSeg").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; STAT = b.getAttribute("data-stat"); drawStat({ draw: true }); renderRoster(CURSID, school(CURSID)); });
 
   function shareCard() {
     var sid = CURSID, o = school(sid), th = THEME[sid];
@@ -771,7 +847,7 @@
     yds: { label: "Yards", group: "Season", higher: true, scale: true, unit: "yds", digits: 0, pd: 1, player: "yds", take: function (o) { return o.yds; } },
     td: { label: "TDs", group: "Season", higher: true, scale: true, unit: "TD", digits: 0, pd: 2, player: "td", take: function (o) { return o.td; } },
     tk: { label: "Tackles", group: "Season", higher: true, scale: true, unit: "tkl", digits: 0, pd: 1, player: "tk", take: function (o) { return o.t.tk; } },
-    sk: { label: "Sacks", group: "Season", higher: true, scale: true, unit: "sk", digits: 1, pd: 2, player: "sk", take: function (o) { return o.t.sk; } },
+    sk: { label: "Defensive sacks", group: "Season", higher: true, scale: true, unit: "sk", digits: 1, pd: 2, player: "sk", take: function (o) { return o.t.sk; } },
     int: { label: "INTs", group: "Season", higher: true, scale: true, unit: "INT", digits: 0, pd: 1, player: "int", take: function (o) { return o.t.dint; } },
     n: { label: "Alumni on rosters", group: "Roster", higher: true, scale: false, unit: "", digits: 0, take: function (o) { return o.n; } },
     act: { label: "Active roster", group: "Roster", higher: true, scale: true, pair: true, unit: "", digits: 0, pd: 1, take: function (o) { return o.act; } },
